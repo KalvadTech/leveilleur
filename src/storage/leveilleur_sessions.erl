@@ -30,7 +30,7 @@
 create_session(Claims) ->
     Token = leveilleur_util:token(32),
     Csrf = leveilleur_util:token(24),
-    ExpiresAt = erlang:system_time(millisecond) + 12 * 60 * 60 * 1000,
+    ExpiresAt = erlang:system_time(millisecond) + 7 * 24 * 60 * 60 * 1000,
     Session = #session{
         id = leveilleur_util:hash_token(Token),
         claims = Claims,
