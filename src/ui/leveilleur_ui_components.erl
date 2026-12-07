@@ -131,10 +131,7 @@ status_label(paused) -> <<"PAUSED">>;
 status_label(pending) -> <<"PENDING">>.
 
 health_counts(Counts) when map_size(Counts) > 0 -> Counts;
-health_counts(_) ->
-    lists:foldl(fun(#{status := Status}, Acc) ->
-        maps:update_with(Status, fun(N) -> N + 1 end, 1, Acc)
-    end, #{down => 0, warn => 0, up => 0}, leveilleur_ui_data:items()).
+health_counts(_) -> leveilleur_ui_data:counts().
 
 type_label(http) -> <<"HTTP">>;
 type_label(tls_cert) -> <<"TLS">>;

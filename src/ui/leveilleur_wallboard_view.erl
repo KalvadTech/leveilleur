@@ -18,7 +18,7 @@ mount(Bindings) ->
         id => maps:get(id, Bindings),
         items => Items,
         monitors => leveilleur_ui:stream(Items),
-        counts => counts(Items),
+        counts => leveilleur_ui:counts(Items),
         projects => leveilleur_service:list_projects(),
         filter => all,
         project_filter => <<"all">>,
@@ -100,7 +100,7 @@ refresh(Bindings) ->
     Items = leveilleur_ui:items(),
     State = Bindings#{
         items => Items,
-        counts => counts(Items),
+        counts => leveilleur_ui:counts(Items),
         projects => leveilleur_service:list_projects(),
         empty => Items =:= []
     },
@@ -127,11 +127,6 @@ visible_items(Bindings) ->
         MatchesSearch = Search =:= <<>> orelse binary:match(Text, Search) =/= nomatch,
         MatchesFilter andalso MatchesProject andalso MatchesSearch
     end, maps:get(items, Bindings)).
-
-counts(Items) ->
-    lists:foldl(fun(#{status := Status}, Acc) ->
-        maps:update_with(Status, fun(N) -> N + 1 end, 1, Acc)
-    end, #{down => 0, warn => 0, up => 0}, Items).
 
 filter_class(Filter, Filter) -> <<"active">>;
 filter_class(_, _) -> <<>>.

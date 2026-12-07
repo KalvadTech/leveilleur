@@ -25,6 +25,7 @@ mount(Bindings) ->
         slug => Slug,
         project => Project,
         monitors => leveilleur_ui:stream(Items),
+        counts => leveilleur_ui:counts(),
         mode => Mode,
         updated_at => leveilleur_util:iso8601(erlang:system_time(millisecond))
     }),
@@ -39,7 +40,7 @@ render(Bindings) ->
         {'data-authenticated', leveilleur_util:binary(?get(authenticated))}
     ], [
         ?stateless(leveilleur_ui, topbar, #{
-            counts => #{},
+            counts => ?get(counts),
             show_health => false,
             admin => ?get(admin),
             authenticated => ?get(authenticated),
@@ -114,6 +115,7 @@ refresh(Bindings) ->
     Stream = arizona_stream:reset(maps:get(monitors, Bindings), Items),
     Bindings#{
         monitors => Stream,
+        counts => leveilleur_ui:counts(),
         updated_at => leveilleur_util:iso8601(erlang:system_time(millisecond))
     }.
 

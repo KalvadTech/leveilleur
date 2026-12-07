@@ -120,6 +120,7 @@ refresh(Bindings) ->
     Items = leveilleur_ui:items(),
     Bindings#{
         monitors => arizona_stream:reset(maps:get(monitors, Bindings), Items),
+        counts => leveilleur_ui:counts(Items),
         projects => leveilleur_service:list_projects(),
         channels => leveilleur_service:list_alert_channels(),
         settings => leveilleur_dto:settings(leveilleur_service:settings()),

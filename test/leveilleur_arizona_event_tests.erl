@@ -28,7 +28,8 @@ shared_templates_test_() ->
     [
         {"dark layout", fun dark_layout/0},
         {"logout form", fun logout_form/0},
-        {"feedback templates", fun feedback_templates/0}
+        {"feedback templates", fun feedback_templates/0},
+        {"health counts", fun health_counts/0}
     ].
 
 wallboard_search() ->
@@ -143,6 +144,16 @@ logout_form() ->
     }),
     assert_contains(Html, [<<"action=\"/logout\"">>, <<"name=\"csrf\"">>, <<"1 Down">>]),
     assert_not_contains(Html, [<<"Light / dark">>, <<"data-action=\"theme\"">>]).
+
+health_counts() ->
+    Counts = leveilleur_ui:counts([
+        #{status => up},
+        #{status => down},
+        #{status => warn},
+        #{status => paused},
+        #{status => pending}
+    ]),
+    ?assertEqual(#{down => 1, warn => 1, up => 1, paused => 1, pending => 1}, Counts).
 
 feedback_templates() ->
     Confirm = render(leveilleur_admin_components, confirm_delete, #{

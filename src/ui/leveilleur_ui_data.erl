@@ -6,6 +6,8 @@
 -export([
     items/0,
     items/1,
+    counts/0,
+    counts/1,
     stream/1,
     details/1,
     session/1
@@ -18,6 +20,13 @@ items(ProjectSlug) ->
         M#monitor.project_slug =:= ProjectSlug,
         M#monitor.show_on_status_page],
     sorted_items(Monitors, true).
+
+counts() -> counts(items()).
+
+counts(Items) ->
+    lists:foldl(fun(#{status := Status}, Acc) ->
+        maps:update_with(Status, fun(N) -> N + 1 end, 1, Acc)
+    end, #{down => 0, warn => 0, up => 0}, Items).
 
 stream(Items) ->
     arizona_stream:new(fun(#{id := Id}) -> Id end, Items).

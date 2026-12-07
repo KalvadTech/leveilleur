@@ -4,6 +4,8 @@
 -export([
     items/0,
     items/1,
+    counts/0,
+    counts/1,
     stream/1,
     details/1,
     session/1,
@@ -20,6 +22,10 @@
 items() -> leveilleur_ui_data:items().
 
 items(A1) -> leveilleur_ui_data:items(A1).
+
+counts() -> leveilleur_ui_data:counts().
+
+counts(A1) -> leveilleur_ui_data:counts(A1).
 
 stream(A1) -> leveilleur_ui_data:stream(A1).
 

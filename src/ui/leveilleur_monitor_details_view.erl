@@ -17,7 +17,8 @@ mount(Bindings) ->
     State = maps:merge(Session, #{
         id => maps:get(id, Bindings),
         monitor_id => Id,
-        details => leveilleur_ui:details(Id)
+        details => leveilleur_ui:details(Id),
+        counts => leveilleur_ui:counts()
     }),
     {State, #{}}.
 
@@ -31,7 +32,7 @@ render(Bindings) ->
         {'data-authenticated', leveilleur_util:binary(?get(authenticated))}
     ], [
         ?stateless(leveilleur_ui, topbar, #{
-            counts => #{},
+            counts => ?get(counts),
             show_health => false,
             admin => ?get(admin),
             authenticated => ?get(authenticated),
@@ -152,7 +153,10 @@ handle_info(_Info, Bindings) -> {Bindings, #{}, []}.
 unmount(_Bindings) -> ok.
 
 refresh(Bindings) ->
-    Bindings#{details => leveilleur_ui:details(maps:get(monitor_id, Bindings))}.
+    Bindings#{
+        details => leveilleur_ui:details(maps:get(monitor_id, Bindings)),
+        counts => leveilleur_ui:counts()
+    }.
 
 sla_card(Label, Value) ->
     {'div', [{class, <<"sla-card">>}], [

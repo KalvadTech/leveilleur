@@ -16,6 +16,7 @@ mount(Bindings) ->
         id => maps:get(id, Bindings),
         tab => maps:get(tab, Bindings, monitors),
         monitors => leveilleur_ui:stream(Items),
+        counts => leveilleur_ui:counts(Items),
         projects => leveilleur_service:list_projects(),
         channels => leveilleur_service:list_alert_channels(),
         settings => leveilleur_dto:settings(leveilleur_service:settings()),
@@ -39,7 +40,7 @@ render(Bindings) ->
         {'data-page', <<"admin">>}
     ], [
         ?stateless(leveilleur_ui, topbar, #{
-            counts => #{},
+            counts => ?get(counts),
             admin => true,
             authenticated => true,
             csrf => ?get(csrf),

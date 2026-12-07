@@ -5,7 +5,9 @@
 
 mount(Bindings) ->
     _ = case ?connected of
-        true -> ?subscribe(leveilleur_config);
+        true ->
+            _ = ?subscribe(leveilleur_checks),
+            ?subscribe(leveilleur_config);
         false -> ok
     end,
     MonitorId = maps:get(<<"id">>, Bindings, undefined),
@@ -14,7 +16,8 @@ mount(Bindings) ->
         id => maps:get(id, Bindings),
         monitor_id => MonitorId,
         projects => leveilleur_service:list_projects(),
-        channels => leveilleur_service:list_alert_channels()
+        channels => leveilleur_service:list_alert_channels(),
+        counts => leveilleur_ui:counts()
     }),
     {maps:merge(Base, leveilleur_monitor_form_events:initial(MonitorId)), #{}}.
 
@@ -26,7 +29,7 @@ render(Bindings) ->
         {'data-page', <<"monitor-form">>}
     ], [
         ?stateless(leveilleur_ui, topbar, #{
-            counts => #{},
+            counts => ?get(counts),
             admin => true,
             authenticated => true,
             csrf => ?get(csrf),
@@ -56,10 +59,13 @@ render(Bindings) ->
 handle_event(Event, Payload, Bindings) ->
     leveilleur_monitor_form_events:handle(Event, Payload, Bindings).
 
+handle_info({check_result, _Monitor, _Result}, Bindings) ->
+    {Bindings#{counts => leveilleur_ui:counts()}, #{}, []};
 handle_info(config_changed, Bindings) ->
     State = Bindings#{
         projects => leveilleur_service:list_projects(),
-        channels => leveilleur_service:list_alert_channels()
+        channels => leveilleur_service:list_alert_channels(),
+        counts => leveilleur_ui:counts()
     },
     {State, #{}, []};
 handle_info({clear_toast, Ref}, Bindings) ->
