@@ -12,7 +12,7 @@ settings(Bindings) ->
     ?html({'div', [{class, <<"admin-stack">>}], [
         {section, [{class, <<"panel">>}], [
             {h2, [], [<<"OIDC">>]},
-            {form, [{id, <<"oidc-form">>}, {'data-form', <<"oidc">>}, {class, <<"form-grid">>}], [
+            {form, [{id, <<"oidc-form">>}, {class, <<"form-grid">>}, {az_submit, arizona_js:push_event(<<"save_oidc">>)}], [
                 {'div', [{class, <<"field wide">>}], [
                     {label, [{for, <<"oidc-issuer">>}], [<<"Issuer URL">>]},
                     {input, [{id, <<"oidc-issuer">>}, {name, <<"issuer">>}, {type, <<"url">>}, {value, oidc(issuer, Bindings)}, {required, true}]}
@@ -41,7 +41,7 @@ settings(Bindings) ->
         {section, [{class, <<"panel">>}], [
             {h2, [], [<<"Local users">>]},
             {p, [{class, <<"muted">>}], [<<"Create accounts for use without OIDC. New accounts start read-only.">>]},
-            {form, [{id, <<"local-user-form">>}, {'data-form', <<"local-user">>}, {class, <<"form-grid">>}], [
+            {form, [{id, <<"local-user-form">>}, {class, <<"form-grid">>}, {az_submit, arizona_js:push_event(<<"create_local_user">>)}], [
                 {'div', [{class, <<"field">>}], [
                     {label, [{for, <<"local-new-username">>}], [<<"Username">>]},
                     {input, [{id, <<"local-new-username">>}, {name, <<"username">>}, {autocomplete, <<"off">>}, {minlength, 3}, {maxlength, 64}, {required, true}]}
@@ -70,7 +70,7 @@ settings(Bindings) ->
                         {span, [{class, <<"type-badge">>}], [user_provider(User)]},
                         {span, [{class, <<"muted">>}], [user_detail(User)]}
                     ]},
-                    {select, [{'data-action', <<"update-role">>}, {'data-id', User#user.sub}, {'aria-label', <<"User role">>}], [
+                    {select, [{name, <<"role">>}, {'aria-label', <<"User role">>}, {az_change, arizona_js:push_event(<<"update_role">>, #{<<"id">> => User#user.sub})}], [
                         {option, [{value, <<"user">>}, {selected, User#user.role =:= user}], [<<"Read only">>]},
                         {option, [{value, <<"admin">>}, {selected, User#user.role =:= admin}], [<<"Admin">>]}
                     ]}
@@ -79,28 +79,31 @@ settings(Bindings) ->
         ]},
         {section, [{class, <<"panel">>}], [
             {h2, [], [<<"API keys">>]},
-            {form, [{id, <<"api-key-form">>}, {'data-form', <<"api-key">>}, {class, <<"inline-form">>}], [
+            {form, [{id, <<"api-key-form">>}, {class, <<"inline-form">>}, {az_submit, arizona_js:push_event(<<"create_api_key">>)}], [
                 {input, [{id, <<"api-key-name">>}, {name, <<"name">>}, {placeholder, <<"Automation key name">>}, {required, true}]},
-                {label, [], [{input, [{type, <<"checkbox">>}, {name, <<"read">>}, {checked, true}]}, <<" Read">>]},
-                {label, [], [{input, [{type, <<"checkbox">>}, {name, <<"write">>}]}, <<" Write">>]},
-                {label, [], [{input, [{type, <<"checkbox">>}, {name, <<"admin">>}]}, <<" Admin">>]},
+                {label, [], [{input, [{type, <<"checkbox">>}, {name, <<"scope_read">>}, {value, <<"true">>}, {checked, true}]}, <<" Read">>]},
+                {label, [], [{input, [{type, <<"checkbox">>}, {name, <<"scope_write">>}, {value, <<"true">>}]}, <<" Write">>]},
+                {label, [], [{input, [{type, <<"checkbox">>}, {name, <<"scope_admin">>}, {value, <<"true">>}]}, <<" Admin">>]},
                 {button, [{type, <<"submit">>}, {class, <<"button primary">>}], [<<"Create Key">>]}
             ]},
-            {pre, [{id, <<"api-key-result">>}, {class, <<"secret-result hidden">>}], []},
+            case ?get(new_api_key, undefined) of
+                undefined -> {pre, [{id, <<"api-key-result">>}, {class, <<"secret-result hidden">>}], []};
+                Token -> {pre, [{id, <<"api-key-result">>}, {class, <<"secret-result">>}], [Token, <<"\n\nCopy this token now. It will not be shown again.">>]}
+            end,
             {'div', [{class, <<"admin-list">>}], [?each(fun(Key) ->
                 {'div', [{class, <<"admin-row">>}], [
                     {'div', [{class, <<"admin-row-main">>}], [
                         {strong, [], [Key#api_key.name]},
                         {span, [{class, <<"mono muted">>}], [iolist_to_binary(lists:join(<<", ">>, [leveilleur_util:binary(S) || S <- Key#api_key.scopes]))]}
                     ]},
-                    {button, [{type, <<"button">>}, {class, <<"link-button danger">>}, {'data-action', <<"delete-api-key">>}, {'data-id', Key#api_key.id}], [<<"Delete">>]}
+                    {button, [{type, <<"button">>}, {class, <<"link-button danger">>}, {az_click, arizona_js:push_event(<<"request_delete">>, #{<<"type">> => <<"api_key">>, <<"id">> => Key#api_key.id, <<"label">> => Key#api_key.name})}], [<<"Delete">>]}
                 ]}
             end, ?get(api_keys))]}
         ]},
         {section, [{class, <<"panel">>}], [
             {h2, [], [<<"Sentry">>]},
             {p, [{class, <<"muted">>}], [<<"Error reports are sanitized and sent in the background. Leave DSN empty to disable delivery.">>]},
-            {form, [{id, <<"sentry-form">>}, {'data-form', <<"sentry">>}, {class, <<"form-grid">>}], [
+            {form, [{id, <<"sentry-form">>}, {class, <<"form-grid">>}, {az_submit, arizona_js:push_event(<<"save_sentry">>)}], [
                 {'div', [{class, <<"field wide">>}], [
                     {label, [{for, <<"sentry-dsn">>}], [<<"DSN">>]},
                     {input, [{id, <<"sentry-dsn">>}, {name, <<"dsn">>}, {type, <<"password">>}, {value, sentry(dsn, Bindings)}, {placeholder, <<"https://public-key@o0.ingest.sentry.io/0">>}]}
@@ -113,7 +116,7 @@ settings(Bindings) ->
                     {label, [{for, <<"sentry-release">>}], [<<"Release">>]},
                     {input, [{id, <<"sentry-release">>}, {name, <<"release">>}, {value, sentry(release, Bindings)}, {required, true}]}
                 ]},
-                ?stateless(leveilleur_admin_components, checkbox_field, #{id => <<"sentry-enabled">>, label => <<"Enable Sentry delivery">>, checked => sentry(enabled, Bindings)}),
+                ?stateless(leveilleur_admin_components, checkbox_field, #{id => <<"sentry-enabled">>, name => <<"enabled">>, label => <<"Enable Sentry delivery">>, checked => sentry(enabled, Bindings)}),
                 {'div', [{class, <<"form-actions">>}], [
                     {button, [{type, <<"submit">>}, {class, <<"button primary">>}], [<<"Save Sentry Settings">>]}
                 ]}
@@ -121,18 +124,18 @@ settings(Bindings) ->
         ]},
         {section, [{class, <<"panel">>}], [
             {h2, [], [<<"General">>]},
-            {form, [{id, <<"general-form">>}, {'data-form', <<"general">>}, {class, <<"admin-stack">>}], [
-                ?stateless(leveilleur_admin_components, checkbox_field, #{id => <<"setting-wallboard-public">>, label => <<"Public wallboard">>, checked => maps:get(wallboard_public, ?get(settings), false)}),
+            {form, [{id, <<"general-form">>}, {class, <<"admin-stack">>}, {az_submit, arizona_js:push_event(<<"save_general">>)}], [
+                ?stateless(leveilleur_admin_components, checkbox_field, #{id => <<"setting-wallboard-public">>, name => <<"wallboard_public">>, label => <<"Public wallboard">>, checked => maps:get(wallboard_public, ?get(settings), false)}),
                 {'div', [{class, <<"field narrow">>}], [
                     {label, [{for, <<"setting-retention">>}], [<<"Hot retention (hours)">>]},
-                    {input, [{id, <<"setting-retention">>}, {type, <<"number">>}, {min, 1}, {max, 8760}, {value, maps:get(retention_hours, ?get(settings), 24)}]}
+                    {input, [{id, <<"setting-retention">>}, {name, <<"retention_hours">>}, {type, <<"number">>}, {min, 1}, {max, 8760}, {value, maps:get(retention_hours, ?get(settings), 24)}]}
                 ]},
                 {button, [{type, <<"submit">>}, {class, <<"button primary">>}], [<<"Save General Settings">>]}
             ]}
         ]},
         {section, [{class, <<"panel">>}], [
             {h2, [], [<<"SMTP defaults">>]},
-            {form, [{id, <<"smtp-form">>}, {'data-form', <<"smtp">>}, {class, <<"form-grid">>}], [
+            {form, [{id, <<"smtp-form">>}, {class, <<"form-grid">>}, {az_submit, arizona_js:push_event(<<"save_smtp">>)}], [
                 ?stateless(leveilleur_admin_ui, smtp_input, #{id => <<"smtp-relay">>, key => relay, label => <<"Relay">>, settings => ?get(settings)}),
                 ?stateless(leveilleur_admin_ui, smtp_input, #{id => <<"smtp-port">>, key => port, label => <<"Port">>, settings => ?get(settings)}),
                 ?stateless(leveilleur_admin_ui, smtp_input, #{id => <<"smtp-from">>, key => from, label => <<"From address">>, settings => ?get(settings)}),

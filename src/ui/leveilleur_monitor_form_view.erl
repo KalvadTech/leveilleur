@@ -1,31 +1,32 @@
 -module(leveilleur_monitor_form_view).
 -include_lib("arizona/include/arizona_stateful.hrl").
 
--export([mount/1, render/1]).
+-export([mount/1, render/1, handle_event/3, handle_info/2]).
 
 mount(Bindings) ->
+    _ = case ?connected of
+        true -> ?subscribe(leveilleur_config);
+        false -> ok
+    end,
+    MonitorId = maps:get(<<"id">>, Bindings, undefined),
     Session = leveilleur_ui:session(maps:get(cookies, Bindings, [])),
-    State = maps:merge(Session, #{
+    Base = maps:merge(Session, #{
         id => maps:get(id, Bindings),
-        monitor_id => maps:get(<<"id">>, Bindings, undefined),
+        monitor_id => MonitorId,
         projects => leveilleur_service:list_projects(),
         channels => leveilleur_service:list_alert_channels()
     }),
-    {State, #{}}.
+    {maps:merge(Base, leveilleur_monitor_form_events:initial(MonitorId)), #{}}.
 
 render(Bindings) ->
     Editing = ?get(monitor_id) =/= undefined,
     ?html({'div', [
         {id, ?get(id)},
         {class, <<"app-shell">>},
-        {'data-page', <<"monitor-form">>},
-        {'data-csrf', ?get(csrf)},
-        {'data-monitor-id', case ?get(monitor_id) of undefined -> <<>>; MonitorId -> MonitorId end},
-        {'data-authenticated', <<"true">>}
+        {'data-page', <<"monitor-form">>}
     ], [
         ?stateless(leveilleur_ui, topbar, #{
             counts => #{},
-            show_health => false,
             admin => true,
             authenticated => true,
             csrf => ?get(csrf),
@@ -40,10 +41,31 @@ render(Bindings) ->
                 ]},
                 {a, [{class, <<"button secondary">>}, {href, back_path(?get(monitor_id))}], [<<"Back">>]}
             ]},
-            ?stateless(leveilleur_monitor_form, render, #{projects => ?get(projects), channels => ?get(channels)})
+            ?stateless(leveilleur_monitor_form, render, #{
+                projects => ?get(projects),
+                channels => ?get(channels),
+                monitor_type => ?get(monitor_type),
+                form => ?get(form),
+                rules => ?get(rules),
+                probe_result => ?get(probe_result)
+            })
         ]},
-        {'div', [{id, <<"toast">>}, {class, <<"toast hidden">>}, {'aria-live', <<"polite">>}], []}
+        ?stateless(leveilleur_ui, toast, #{toast => ?get(toast)})
     ]}).
+
+handle_event(Event, Payload, Bindings) ->
+    leveilleur_monitor_form_events:handle(Event, Payload, Bindings).
+
+handle_info(config_changed, Bindings) ->
+    State = Bindings#{
+        projects => leveilleur_service:list_projects(),
+        channels => leveilleur_service:list_alert_channels()
+    },
+    {State, #{}, []};
+handle_info({clear_toast, Ref}, Bindings) ->
+    {leveilleur_monitor_form_events:clear_toast(Ref, Bindings), #{}, []};
+handle_info(_Info, Bindings) ->
+    {Bindings, #{}, []}.
 
 back_path(undefined) -> <<"/admin/monitors">>;
 back_path(Id) -> <<"/monitors/", Id/binary>>.

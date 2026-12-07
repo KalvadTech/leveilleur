@@ -1,28 +1,4 @@
 :root {
-  color-scheme: light;
-  --bg: #fafafa;
-  --surface: #ffffff;
-  --surface-alt: #f4f4f5;
-  --surface-hover: #e4e4e7;
-  --border: #e4e4e7;
-  --text: #18181b;
-  --text-soft: #3f3f46;
-  --muted: #71717a;
-  --button: #18181b;
-  --button-text: #fafafa;
-  --up: #059669;
-  --up-bg: rgba(5, 150, 105, .09);
-  --up-border: rgba(5, 150, 105, .42);
-  --warn: #d97706;
-  --warn-bg: rgba(217, 119, 6, .10);
-  --warn-border: rgba(217, 119, 6, .45);
-  --down: #dc2626;
-  --down-bg: rgba(220, 38, 38, .09);
-  --down-border: rgba(220, 38, 38, .45);
-  --shadow: 0 18px 50px rgba(0, 0, 0, .16);
-}
-
-:root.dark {
   color-scheme: dark;
   --bg: #09090b;
   --surface: #101013;
@@ -404,3 +380,17 @@ textarea { resize: vertical; width: 100%; font-family: "JetBrains Mono", ui-mono
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+
+.logout-form { margin: 0; }
+.confirm-dialog {
+  width: min(420px, calc(100% - 32px));
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.confirm-dialog::backdrop { background: rgba(0, 0, 0, .7); }
+.button.danger-button { background: var(--down); color: var(--bg); }
+.toast { display: flex; align-items: center; gap: 14px; }

@@ -9,7 +9,8 @@
     status_row/1,
     uptime_card/1,
     ticks/1,
-    tick/1
+    tick/1,
+    toast/1
 ]).
 
 topbar(Bindings) ->
@@ -37,12 +38,14 @@ topbar(Bindings) ->
                 end
             ]},
             {'div', [{class, <<"topbar-actions">>}], [
-                {button, [{type, <<"button">>}, {class, <<"icon-button">>}, {'data-action', <<"theme">>}, {title, <<"Toggle theme">>}], [<<"Light / dark">>]},
                 case ?get(authenticated, false) of
                     true ->
                         {'div', [{class, <<"user-menu">>}], [
                             {span, [{class, <<"avatar">>}, {title, ?get(user_name)}], [?get(avatar)]},
-                            {button, [{type, <<"button">>}, {class, <<"link-button">>}, {'data-action', <<"logout">>}], [<<"Sign out">>]}
+                            {form, [{method, <<"post">>}, {action, <<"/logout">>}, {class, <<"logout-form">>}], [
+                                {input, [{type, <<"hidden">>}, {name, <<"csrf">>}, {value, ?get(csrf)}]},
+                                {button, [{type, <<"submit">>}, {class, <<"link-button">>}], [<<"Sign out">>]}
+                            ]}
                         ]};
                     false -> <<>>
                 end
@@ -136,3 +139,19 @@ health_counts(_) ->
 type_label(http) -> <<"HTTP">>;
 type_label(tls_cert) -> <<"TLS">>;
 type_label(leveilleur_node) -> <<"NODE">>.
+
+toast(Bindings) ->
+    ?html(case ?get(toast, undefined) of
+        {error, Message} ->
+            {'div', [{id, <<"toast">>}, {class, <<"toast form-error">>}, {'aria-live', <<"polite">>}], [
+                {span, [], [Message]},
+                {button, [{type, <<"button">>}, {class, <<"link-button">>}, {az_click, arizona_js:push_event(<<"dismiss_toast">>)}], [<<"Close">>]}
+            ]};
+        {success, Message} ->
+            {'div', [{id, <<"toast">>}, {class, <<"toast">>}, {'aria-live', <<"polite">>}], [
+                {span, [], [Message]},
+                {button, [{type, <<"button">>}, {class, <<"link-button">>}, {az_click, arizona_js:push_event(<<"dismiss_toast">>)}], [<<"Close">>]}
+            ]};
+        undefined ->
+            {'div', [{id, <<"toast">>}, {class, <<"toast hidden">>}, {'aria-live', <<"polite">>}], []}
+    end).

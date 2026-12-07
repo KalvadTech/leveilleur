@@ -14,9 +14,9 @@ monitors(Bindings) ->
             ]},
             {'div', [{class, <<"row-actions">>}], [
                 {a, [{href, <<"/monitors/", (maps:get(id, Monitor))/binary>>}, {class, <<"link-button">>}], [<<"Status">>]},
-                {button, [{type, <<"button">>}, {class, <<"link-button">>}, {'data-action', <<"toggle-monitor">>}, {'data-id', maps:get(id, Monitor)}, {'data-enabled', leveilleur_util:binary(maps:get(enabled, Monitor))}], [pause_label(maps:get(enabled, Monitor))]},
+                {button, [{type, <<"button">>}, {class, <<"link-button">>}, {az_click, arizona_js:push_event(<<"toggle_monitor">>, #{<<"id">> => maps:get(id, Monitor)})}], [pause_label(maps:get(enabled, Monitor))]},
                 {a, [{class, <<"link-button">>}, {href, <<"/admin/monitors/", (maps:get(id, Monitor))/binary, "/edit">>}], [<<"Edit">>]},
-                {button, [{type, <<"button">>}, {class, <<"link-button danger">>}, {'data-action', <<"delete-monitor">>}, {'data-id', maps:get(id, Monitor)}], [<<"Delete">>]}
+                {button, [{type, <<"button">>}, {class, <<"link-button danger">>}, {az_click, arizona_js:push_event(<<"request_delete">>, #{<<"type">> => <<"monitor">>, <<"id">> => maps:get(id, Monitor), <<"label">> => maps:get(name, Monitor)})}], [<<"Delete">>]}
             ]}
         ]}
     end, ?get(monitors)),

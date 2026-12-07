@@ -68,20 +68,29 @@ handle(<<"/auth/oidc/callback">>, <<"GET">>, Req) ->
         {ok, #{claims := Claims, next := Next}} -> create_session(Claims, Next, Req);
         {error, _Reason} -> leveilleur_http_util:html(401, login_page(<<"OIDC authentication failed or expired">>, <<"/">>), Req)
     end;
-handle(<<"/logout">>, <<"POST">>, Req) ->
-    case leveilleur_auth:session_from_req(Req) of
-        {ok, Session} ->
-            case leveilleur_auth:require_csrf(Req, Session) of
-                ok ->
-                    case leveilleur_auth:cookie_token(Req) of
-                        undefined -> ok;
-                        Token -> _ = leveilleur_store:delete_session(Token), ok
+handle(<<"/logout">>, <<"POST">>, Req0) ->
+    case cowboy_req:read_urlencoded_body(Req0, #{length => 16384, period => 10000}) of
+        {ok, Body, Req1} ->
+            case leveilleur_auth:session_from_req(Req1) of
+                {ok, Session} ->
+                    HeaderToken = cowboy_req:header(<<"x-csrf-token">>, Req1, <<>>),
+                    Csrf = case HeaderToken of
+                        <<>> -> proplists:get_value(<<"csrf">>, Body, <<>>);
+                        _ -> HeaderToken
                     end,
-                    Req1 = leveilleur_http_util:clear_session_cookie(Req),
-                    cowboy_req:reply(204, leveilleur_http_util:no_store(), Req1);
-                {error, forbidden} -> leveilleur_http_util:json(403, error_body(forbidden), Req)
+                    case leveilleur_util:constant_time_equal(Csrf, Session#session.csrf) of
+                        true ->
+                            case leveilleur_auth:cookie_token(Req1) of
+                                undefined -> ok;
+                                Token -> _ = leveilleur_store:delete_session(Token), ok
+                            end,
+                            Req2 = leveilleur_http_util:clear_session_cookie(Req1),
+                            leveilleur_http_util:redirect(303, <<"/">>, Req2);
+                        false -> leveilleur_http_util:json(403, error_body(forbidden), Req1)
+                    end;
+                {error, unauthorized} -> leveilleur_http_util:json(401, error_body(unauthorized), Req1)
             end;
-        {error, unauthorized} -> leveilleur_http_util:json(401, error_body(unauthorized), Req)
+        {error, _, Req1} -> leveilleur_http_util:json(400, error_body(invalid_json), Req1)
     end;
 handle(_Path, _Method, Req) ->
     leveilleur_http_util:json(404, error_body(not_found), Req).

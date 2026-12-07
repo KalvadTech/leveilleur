@@ -16,10 +16,15 @@ mount(Bindings) ->
     Items = leveilleur_ui:items(),
     State = maps:merge(Session, #{
         id => maps:get(id, Bindings),
+        items => Items,
         monitors => leveilleur_ui:stream(Items),
         counts => counts(Items),
         projects => leveilleur_service:list_projects(),
-        empty => Items =:= []
+        filter => all,
+        project_filter => <<"all">>,
+        search => <<>>,
+        empty => Items =:= [],
+        filtered_empty => false
     }),
     {State, #{}}.
 
@@ -28,8 +33,9 @@ render(Bindings) ->
         {id, ?get(id)},
         {class, <<"app-shell">>},
         {'data-page', <<"wallboard">>},
-        {'data-csrf', ?get(csrf)},
-        {'data-authenticated', leveilleur_util:binary(?get(authenticated))}
+        {tabindex, -1},
+        {autofocus, true},
+        {az_keydown, arizona_js:on_key(<<"/">>, arizona_js:focus(<<"#monitor-search">>))}
     ], [
         ?stateless(leveilleur_ui, topbar, #{
             counts => ?get(counts),
@@ -43,16 +49,18 @@ render(Bindings) ->
             {section, [{class, <<"filter-bar">>}], [
                 {'div', [{class, <<"filter-group">>}], [
                     {'div', [{class, <<"segmented">>}], [
-                        {button, [{type, <<"button">>}, {class, <<"active">>}, {'data-filter', <<"all">>}], [<<"All">>]},
-                        {button, [{type, <<"button">>}, {'data-filter', <<"issues">>}], [<<"Issues Only">>]}
+                        {button, [{type, <<"button">>}, {class, filter_class(all, ?get(filter))}, {az_click, arizona_js:push_event(<<"filter">>, #{<<"value">> => <<"all">>})}], [<<"All">>]},
+                        {button, [{type, <<"button">>}, {class, filter_class(issues, ?get(filter))}, {az_click, arizona_js:push_event(<<"filter">>, #{<<"value">> => <<"issues">>})}], [<<"Issues Only">>]}
                     ]},
-                    {select, [{class, <<"select">>}, {'data-project-filter', <<"true">>}, {'aria-label', <<"Filter by project">>}], [
-                        {option, [{value, <<"all">>}], [<<"All Projects">>]},
-                        ?each(fun project_option/1, ?get(projects))
+                    {select, [{class, <<"select">>}, {name, <<"project">>}, {'aria-label', <<"Filter by project">>}, {az_change, arizona_js:push_event(<<"project_filter">>)}], [
+                        {option, [{value, <<"all">>}, {selected, ?get(project_filter) =:= <<"all">>}], [<<"All Projects">>]},
+                        ?each(fun(Project) ->
+                            {option, [{value, Project#project.slug}, {selected, Project#project.slug =:= ?get(project_filter)}], [Project#project.name]}
+                        end, ?get(projects))
                     ]}
                 ]},
                 {'div', [{class, <<"search-box">>}], [
-                    {input, [{type, <<"search">>}, {placeholder, <<"Search monitors or hosts...">>}, {'data-search-input', <<"true">>}, {'aria-label', <<"Search monitors">>}]},
+                    {input, [{id, <<"monitor-search">>}, {name, <<"search">>}, {type, <<"search">>}, {placeholder, <<"Search monitors or hosts...">>}, {value, ?get(search)}, {'aria-label', <<"Search monitors">>}, {az_input, arizona_js:push_event(<<"search">>)}]},
                     {kbd, [], [<<"/">>]}
                 ]}
             ]},
@@ -66,13 +74,20 @@ render(Bindings) ->
                 ]};
                 false -> <<>>
             end,
-            {'div', [{class, <<"monitor-grid">>}, {'data-monitor-grid', <<"true">>}], [
+            {'div', [{class, <<"monitor-grid">>}], [
                 ?each(fun(Item, Key) -> {'div', [{class, <<"stream-item">>}, {az_key, Key}], [?stateless(leveilleur_ui, monitor_card, Item)]} end, ?get(monitors))
             ]},
-            {p, [{class, <<"empty-filter hidden">>}, {'data-empty-filter', <<"true">>}], [<<"No monitors match the current filter.">>]}
+            {p, [{class, empty_filter_class(?get(filtered_empty))}], [<<"No monitors match the current filter.">>]}
         ]}
     ]}).
 
+handle_event(<<"filter">>, #{<<"value">> := Value}, Bindings) ->
+    Filter = case Value of <<"issues">> -> issues; _ -> all end,
+    {apply_filters(Bindings#{filter => Filter}), #{}, []};
+handle_event(<<"project_filter">>, #{<<"value">> := Value}, Bindings) ->
+    {apply_filters(Bindings#{project_filter => Value}), #{}, []};
+handle_event(<<"search">>, #{<<"value">> := Value}, Bindings) ->
+    {apply_filters(Bindings#{search => Value}), #{}, []};
 handle_event(_Event, _Payload, Bindings) -> {Bindings, #{}, []}.
 
 handle_info({check_result, _Monitor, _Result}, Bindings) -> {refresh(Bindings), #{}, []};
@@ -83,18 +98,43 @@ unmount(_Bindings) -> ok.
 
 refresh(Bindings) ->
     Items = leveilleur_ui:items(),
-    Stream = arizona_stream:reset(maps:get(monitors, Bindings), Items),
-    Bindings#{
-        monitors => Stream,
+    State = Bindings#{
+        items => Items,
         counts => counts(Items),
         projects => leveilleur_service:list_projects(),
         empty => Items =:= []
+    },
+    apply_filters(State).
+
+apply_filters(Bindings) ->
+    Items = visible_items(Bindings),
+    Stream = arizona_stream:reset(maps:get(monitors, Bindings), Items),
+    Bindings#{
+        monitors => Stream,
+        filtered_empty => Items =:= [] andalso maps:get(items, Bindings) =/= []
     }.
+
+visible_items(Bindings) ->
+    Filter = maps:get(filter, Bindings),
+    Project = maps:get(project_filter, Bindings),
+    Search = string:lowercase(string:trim(maps:get(search, Bindings))),
+    lists:filter(fun(Item) ->
+        Status = maps:get(status, Item),
+        Issue = lists:member(Status, [down, warn]),
+        MatchesFilter = Filter =:= all orelse Issue,
+        MatchesProject = Project =:= <<"all">> orelse maps:get(project, Item) =:= Project,
+        Text = string:lowercase(iolist_to_binary([maps:get(name, Item), <<" ">>, maps:get(host, Item)])),
+        MatchesSearch = Search =:= <<>> orelse binary:match(Text, Search) =/= nomatch,
+        MatchesFilter andalso MatchesProject andalso MatchesSearch
+    end, maps:get(items, Bindings)).
 
 counts(Items) ->
     lists:foldl(fun(#{status := Status}, Acc) ->
         maps:update_with(Status, fun(N) -> N + 1 end, 1, Acc)
     end, #{down => 0, warn => 0, up => 0}, Items).
 
-project_option(Project) ->
-    {option, [{value, Project#project.slug}], [Project#project.name]}.
+filter_class(Filter, Filter) -> <<"active">>;
+filter_class(_, _) -> <<>>.
+
+empty_filter_class(true) -> <<"empty-filter">>;
+empty_filter_class(false) -> <<"empty-filter hidden">>.

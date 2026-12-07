@@ -10,11 +10,9 @@ render(Bindings) ->
             {head, [], [
                 {meta, [{charset, <<"utf-8">>}]},
                 {meta, [{name, <<"viewport">>}, {content, <<"width=device-width,initial-scale=1">>}]},
-                {meta, [{name, <<"color-scheme">>}, {content, <<"dark light">>}]},
+                {meta, [{name, <<"color-scheme">>}, {content, <<"dark">>}]},
                 {title, [], [?get(title, <<"Le Veilleur">>)]},
-                {link, [{rel, <<"stylesheet">>}, {href, <<"/static/app.css">>}]},
-                {script, [{src, <<"/static/theme.js">>}], []},
-                {script, [{defer, true}, {src, <<"/static/app.js">>}], []}
+                {link, [{rel, <<"stylesheet">>}, {href, <<"/static/app.css">>}]}
             ]},
             {body, [], [
                 ?inner_content,

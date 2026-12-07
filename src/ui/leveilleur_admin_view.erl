@@ -1,7 +1,7 @@
 -module(leveilleur_admin_view).
 -include_lib("arizona/include/arizona_stateful.hrl").
 
--export([mount/1, render/1, handle_info/2, unmount/1]).
+-export([mount/1, render/1, handle_event/3, handle_info/2, unmount/1]).
 
 mount(Bindings) ->
     _ = case ?connected of
@@ -20,7 +20,15 @@ mount(Bindings) ->
         channels => leveilleur_service:list_alert_channels(),
         settings => leveilleur_dto:settings(leveilleur_service:settings()),
         users => leveilleur_service:list_users(),
-        api_keys => leveilleur_service:list_api_keys()
+        api_keys => leveilleur_service:list_api_keys(),
+        editing_project => undefined,
+        project_form => #{},
+        editing_channel => undefined,
+        channel_form => #{medium => <<"ntfy">>},
+        confirm_delete => undefined,
+        new_api_key => undefined,
+        toast => undefined,
+        toast_ref => undefined
     }),
     {State, #{}}.
 
@@ -28,13 +36,10 @@ render(Bindings) ->
     ?html({'div', [
         {id, ?get(id)},
         {class, <<"app-shell">>},
-        {'data-page', <<"admin">>},
-        {'data-csrf', ?get(csrf)},
-        {'data-authenticated', <<"true">>}
+        {'data-page', <<"admin">>}
     ], [
         ?stateless(leveilleur_ui, topbar, #{
             counts => #{},
-            show_health => false,
             admin => true,
             authenticated => true,
             csrf => ?get(csrf),
@@ -55,35 +60,38 @@ render(Bindings) ->
             {'div', [{id, <<"admin-content">>}], [
                 case ?get(tab) of
                     monitors -> ?stateless(leveilleur_admin_ui, monitors, #{monitors => ?get(monitors)});
-                    projects -> ?stateless(leveilleur_admin_ui, projects, #{projects => ?get(projects)});
-                    channels -> ?stateless(leveilleur_admin_ui, channels, #{channels => ?get(channels)});
+                    projects -> ?stateless(leveilleur_admin_ui, projects, #{
+                        projects => ?get(projects),
+                        form => ?get(project_form),
+                        editing => ?get(editing_project)
+                    });
+                    channels -> ?stateless(leveilleur_admin_ui, channels, #{
+                        channels => ?get(channels),
+                        form => ?get(channel_form),
+                        editing => ?get(editing_channel)
+                    });
                     settings -> ?stateless(leveilleur_admin_ui, settings, #{
-                        settings => ?get(settings), users => ?get(users), api_keys => ?get(api_keys)
+                        settings => ?get(settings),
+                        users => ?get(users),
+                        api_keys => ?get(api_keys),
+                        new_api_key => ?get(new_api_key)
                     })
                 end
             ]}
         ]},
-        {'div', [{id, <<"toast">>}, {class, <<"toast hidden">>}, {'aria-live', <<"polite">>}], []}
+        ?stateless(leveilleur_admin_components, confirm_delete, #{confirm_delete => ?get(confirm_delete)}),
+        ?stateless(leveilleur_ui, toast, #{toast => ?get(toast)})
     ]}).
 
-handle_info({check_result, _Monitor, _Result}, Bindings) -> {refresh_monitors(Bindings), #{}, []};
-handle_info(config_changed, Bindings) -> {refresh(Bindings), #{}, []};
+handle_event(Event, Payload, Bindings) ->
+    leveilleur_admin_events:handle(Event, Payload, Bindings).
+
+handle_info({check_result, _Monitor, _Result}, Bindings) -> {leveilleur_admin_events:refresh(Bindings), #{}, []};
+handle_info(config_changed, Bindings) -> {leveilleur_admin_events:refresh(Bindings), #{}, []};
+handle_info({clear_toast, Ref}, Bindings) -> {leveilleur_admin_events:clear_toast(Ref, Bindings), #{}, []};
 handle_info(_Info, Bindings) -> {Bindings, #{}, []}.
 
 unmount(_Bindings) -> ok.
-
-refresh(Bindings) ->
-    (refresh_monitors(Bindings))#{
-        projects => leveilleur_service:list_projects(),
-        channels => leveilleur_service:list_alert_channels(),
-        settings => leveilleur_dto:settings(leveilleur_service:settings()),
-        users => leveilleur_service:list_users(),
-        api_keys => leveilleur_service:list_api_keys()
-    }.
-
-refresh_monitors(Bindings) ->
-    Items = leveilleur_ui:items(),
-    Bindings#{monitors => arizona_stream:reset(maps:get(monitors, Bindings), Items)}.
 
 tab_link(Label, Tab, Current) ->
     {a, [{href, tab_path(Tab)}, {class, case Tab =:= Current of true -> <<"active">>; false -> <<>> end}], [Label]}.

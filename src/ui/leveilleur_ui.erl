@@ -12,7 +12,8 @@
     status_row/1,
     uptime_card/1,
     ticks/1,
-    tick/1
+    tick/1,
+    toast/1
 ]).
 
 
@@ -37,3 +38,5 @@ uptime_card(A1) -> leveilleur_ui_components:uptime_card(A1).
 ticks(A1) -> leveilleur_ui_components:ticks(A1).
 
 tick(A1) -> leveilleur_ui_components:tick(A1).
+
+toast(A1) -> leveilleur_ui_components:toast(A1).
