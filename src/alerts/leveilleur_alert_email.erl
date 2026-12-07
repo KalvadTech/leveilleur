@@ -9,15 +9,23 @@ send(ChannelConfig, Event) ->
     Config = maps:merge(Defaults, ChannelConfig),
     From = maps:get(from, Config),
     Recipients = maps:get(to, Config),
-    Subject = subject(Event),
-    Body = body(Event),
+    Subject = leveilleur_alert_template:subject(Event),
+    Boundary = <<"leveilleur-alert">>,
     Message = iolist_to_binary([
         <<"From: ">>, From, <<"\r\n">>,
         <<"To: ">>, iolist_to_binary(lists:join(<<", ">>, Recipients)), <<"\r\n">>,
         <<"Subject: ">>, Subject, <<"\r\n">>,
+        <<"MIME-Version: 1.0\r\n">>,
+        <<"Content-Type: multipart/alternative; boundary=\"", Boundary, "\"\r\n\r\n">>,
+        <<"--", Boundary, "\r\n">>,
         <<"Content-Type: text/plain; charset=utf-8\r\n">>,
-        <<"MIME-Version: 1.0\r\n\r\n">>,
-        Body
+        <<"Content-Transfer-Encoding: 8bit\r\n\r\n">>,
+        leveilleur_alert_template:text(Event),
+        <<"\r\n--", Boundary, "\r\n">>,
+        <<"Content-Type: text/html; charset=utf-8\r\n">>,
+        <<"Content-Transfer-Encoding: 8bit\r\n\r\n">>,
+        leveilleur_alert_template:html(Event),
+        <<"\r\n--", Boundary, "--\r\n">>
     ]),
     Email = {binary_to_list(From), [binary_to_list(To) || To <- Recipients], Message},
     Options = smtp_options(Config),
@@ -43,21 +51,3 @@ smtp_options(Config) ->
             | Base
         ]
     end.
-
-subject(#{kind := alert, monitor_name := Name, status := Status}) ->
-    <<"[Le Veilleur] ", Name/binary, " is ", (leveilleur_util:binary(Status))/binary>>;
-subject(#{kind := recovery, monitor_name := Name}) ->
-    <<"[Le Veilleur] ", Name/binary, " recovered">>;
-subject(_) ->
-    <<"[Le Veilleur] Test notification">>.
-
-body(Event) ->
-    iolist_to_binary(io_lib:format(
-        "Monitor: ~s~nStatus: ~s~nReason: ~s~nTime: ~s~n",
-        [
-            maps:get(monitor_name, Event, <<"Le Veilleur test">>),
-            leveilleur_util:binary(maps:get(status, Event, up)),
-            maps:get(reason, Event, <<"test notification">>),
-            leveilleur_util:iso8601(maps:get(checked_at, Event, erlang:system_time(millisecond)))
-        ]
-    )).
