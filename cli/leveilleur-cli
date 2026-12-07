@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+
+BIN_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+for ERL_CALL in "$BIN_DIR"/../erts-*/bin/erl_call; do
+    if [ -x "$ERL_CALL" ]; then break; fi
+done
+if [ ! -x "$ERL_CALL" ]; then
+    echo "erl_call not found" >&2
+    exit 1
+fi
+
+NODE=${RELEASE_NODE:-leveilleur@localhost}
+COOKIE=${RELX_COOKIE:-leveilleur}
+
+call_cli() {
+    printf '%s\n' "$1" | "$ERL_CALL" -sname "$NODE" -c "$COOKIE" -timeout 60 -e
+}
+
+print_token() {
+    RESULT=$1
+    TOKEN=$(printf '%s\n' "$RESULT" | sed -n 's/.*"\(lv_[^"]*\)".*/\1/p')
+    if [ -z "$TOKEN" ]; then
+        printf '%s\n' "$RESULT" >&2
+        exit 1
+    fi
+    printf '%s\n' "$TOKEN"
+}
+
+case "${1:-}" in
+    init-oidc)
+        print_token "$(call_cli 'leveilleur_cli:init_oidc().')"
+        ;;
+    api-key)
+        if [ "${2:-}" != "create" ]; then
+            echo "usage: leveilleur-cli api-key create [name] [read,write,admin]" >&2
+            exit 2
+        fi
+        NAME=${3:-cli}
+        SCOPES=${4:-read,write}
+        ESCAPED_NAME=$(printf '%s' "$NAME" | sed 's/\\/\\\\/g; s/"/\\"/g')
+        ESCAPED_SCOPES=$(printf '%s' "$SCOPES" | sed 's/\\/\\\\/g; s/"/\\"/g')
+        print_token "$(call_cli "leveilleur_cli:api_key_create(<<\"$ESCAPED_NAME\">>, <<\"$ESCAPED_SCOPES\">>).")"
+        ;;
+    *)
+        echo "usage: leveilleur-cli init-oidc | api-key create [name] [scopes]" >&2
+        exit 2
+        ;;
+esac

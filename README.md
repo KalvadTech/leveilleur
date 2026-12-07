@@ -1,0 +1,188 @@
+# Le Veilleur
+
+Le Veilleur is a self-hosted uptime monitor written in pure Erlang/OTP. It runs as one OTP release with one HTTP listener. It has no external database and no application config files.
+
+## Features
+
+- HTTP, TLS certificate, and remote Le Veilleur monitors.
+- Live wallboard with status counts, filters, and WebSocket updates.
+- Monitor details with 24h availability, latency stats, and check history.
+- Local username/password authentication, optional OIDC with PKCE, and role management.
+- REST API and MCP on the same Cowboy listener.
+- Mnesia for configuration and 24h of results, Parquet for older results.
+- Email, ntfy, and webhook alerts with thresholds, recovery, and repeat rules.
+- Sentry error reporting with sanitized events.
+- Small non-root Docker image with a health check.
+
+## Run
+
+```bash
+docker build -t leveilleur .
+docker run -d --name leveilleur \
+  -p 8080:8080 \
+  -v leveilleur_data:/data \
+  --restart unless-stopped \
+  leveilleur
+```
+
+Open `http://localhost:8080/welcome`.
+
+Read the one-time bootstrap token:
+
+```bash
+docker logs leveilleur
+```
+
+Register the first local administrator with a username and password. OIDC is optional and can be configured later in **Admin > Settings**.
+
+The first user is an admin. Later users start read-only and can be promoted by an admin.
+
+## Environment
+
+- `PORT`: HTTP port, default `8080`.
+- `DATA_DIR`: persistent data directory, default `/data`.
+- `LOG_LEVEL`: `debug`, `info`, `notice`, `warning`, or `error`, default `info`.
+- `SENTRY_DSN`: optional initial Sentry DSN.
+- `SENTRY_ENVIRONMENT`: initial environment, default `production`.
+- `SENTRY_RELEASE`: initial release name, default `leveilleur@0.1.0`.
+
+Sentry and OIDC settings are stored in Mnesia after startup. Runtime application configuration is not read from YAML, TOML, or JSON files.
+
+## CLI
+
+Generate a new recovery token and print it once:
+
+```bash
+docker exec leveilleur /opt/leveilleur/bin/leveilleur-cli init-oidc
+```
+
+Create an API key:
+
+```bash
+docker exec leveilleur \
+  /opt/leveilleur/bin/leveilleur-cli api-key create automation read,write
+```
+
+An admin key can also include the `admin` scope. API keys are shown once. Only hashes are stored.
+
+## Main URLs
+
+- `/`: live wallboard.
+- `/monitors/:id`: monitor details and 24h SLA.
+- `/status/:slug`: public or private project status page.
+- `/admin/monitors`: monitor administration.
+- `/admin/monitors/new`: create a monitor.
+- `/admin/monitors/:id/edit`: edit a monitor.
+- `/admin/projects`: project administration.
+- `/admin/alert-channels`: alert channels.
+- `/admin/settings`: OIDC, local users, API keys, Sentry, and other settings.
+- `/api/v1/*`: REST API.
+- `/mcp`: MCP endpoint.
+- `/healthz`: unauthenticated health check.
+
+## Monitor types
+
+### HTTP
+
+Checks status code, latency, optional body text, headers, method, and redirects.
+
+### TLS certificate
+
+Checks certificate validity, chain, hostname, and expiry thresholds. `warn_days` and `critical_days` control the result.
+
+`resolve_to` is an optional IPv4 or IPv6 override. It changes only the address used for the connection. SNI and certificate hostname checks still use the original hostname. This is useful for internal DNS or split-horizon DNS.
+
+### Remote Le Veilleur
+
+A central Le Veilleur can monitor another instance with a read-only API key:
+
+```json
+{
+  "name": "Customer monitor",
+  "project_slug": "default",
+  "type": "leveilleur_node",
+  "config": {
+    "url": "https://watch.customer.example",
+    "api_key": "lv_..."
+  },
+  "interval_ms": 30000,
+  "timeout_ms": 5000,
+  "enabled": true
+}
+```
+
+Remote API keys and channel secrets are masked in read responses.
+
+## REST and MCP
+
+Create a project:
+
+```bash
+TOKEN='replace-with-your-api-key'
+curl -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' \
+  -d '{"slug":"infra","name":"Infrastructure","public":true,"display_mode":"grid"}' \
+  http://localhost:8080/api/v1/projects
+```
+
+Create an HTTP monitor:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' \
+  -d '{
+    "name":"Example",
+    "project_slug":"infra",
+    "type":"http",
+    "config": {
+      "url":"https://example.com",
+      "method":"GET",
+      "expected_status":200,
+      "headers":{},
+      "body_contains":"Example Domain"
+    },
+    "interval_ms":30000,
+    "timeout_ms":5000,
+    "enabled":true
+  }' \
+  http://localhost:8080/api/v1/monitors
+```
+
+Run a check:
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" \
+  http://localhost:8080/api/v1/monitors/MONITOR_ID/check
+```
+
+MCP requires a write-scoped credential. Read-only keys can use REST read endpoints. MCP cannot access OIDC settings, bootstrap tokens, API keys, SMTP defaults, retention settings, or Sentry settings.
+
+## Storage
+
+Mnesia uses `$DATA_DIR/mnesia` and stores `disc_copies` on the local disk. The release uses a stable node name so Mnesia works after container recreation.
+
+Recent results stay in Mnesia for 24 hours by default. A background process writes older rows to date-partitioned Parquet files under:
+
+```text
+$DATA_DIR/history/date=YYYY-MM-DD/
+```
+
+Files are synced and renamed before Mnesia rows are deleted.
+
+## Logging and Sentry
+
+HTTP access logs include request ID, method, path, status, duration, and peer. Query strings, cookies, authorization headers, and bodies are not logged. `/healthz` logs at debug level.
+
+Sentry events are sanitized, queued, and sent in the background. Passwords, tokens, DSNs, cookies, and authorization fields are filtered. Configure it in **Admin > Settings > Sentry** or with the environment variables above.
+
+## Build and verify
+
+```bash
+rebar3 compile
+rebar3 eunit
+rebar3 xref
+rebar3 as prod release
+docker build -t leveilleur .
+```
+
+The release requires Erlang/OTP 29 or newer. The Docker build includes ERTS and all runtime dependencies.

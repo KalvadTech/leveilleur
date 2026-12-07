@@ -1,0 +1,29 @@
+{application, leveilleur, [
+    {description, "Self-hosted uptime monitoring appliance"},
+    {vsn, "0.1.0"},
+    {registered, [
+        leveilleur_sup,
+        leveilleur_store,
+        leveilleur_scheduler,
+        leveilleur_alerter,
+        leveilleur_flusher
+    ]},
+    {mod, {leveilleur_app, []}},
+    {applications, [
+        kernel,
+        stdlib,
+        crypto,
+        public_key,
+        ssl,
+        inets,
+        cowboy,
+        arizona,
+        arizona_cowboy,
+        oidcc,
+        gen_smtp,
+        parquer
+    ]},
+    {included_applications, [mnesia]},
+    {env, []},
+    {modules, []}
+]}.

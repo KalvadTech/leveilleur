@@ -1,0 +1,162 @@
+-module(leveilleur_ui_data).
+-include_lib("arizona/include/arizona_stateless.hrl").
+
+-include("leveilleur.hrl").
+
+-export([
+    items/0,
+    items/1,
+    stream/1,
+    details/1,
+    session/1
+]).
+
+items() -> sorted_items(leveilleur_service:list_monitors(), false).
+
+items(ProjectSlug) ->
+    Monitors = [M || M <- leveilleur_service:list_monitors(),
+        M#monitor.project_slug =:= ProjectSlug,
+        M#monitor.show_on_status_page],
+    sorted_items(Monitors, true).
+
+stream(Items) ->
+    arizona_stream:new(fun(#{id := Id}) -> Id end, Items).
+
+details(Id) ->
+    case leveilleur_service:monitor_details(Id) of
+        {ok, #{monitor := Monitor, history := History, rules := Rules} = Details} ->
+            Uptime = maps:get(uptime_24h, Details, leveilleur_dto:uptime(Id)),
+            Latency = maps:get(latency_24h, Details, #{}),
+            Checks = maps:get(checks_24h, Details, length(History)),
+            Item = item(Monitor, false),
+            TickData = [tick_from_result(Result) || Result <- History],
+            Padded = lists:duplicate(max(0, 30 - length(TickData)), #{status => pending, title => <<"No check">>}) ++ TickData,
+            {ok, Item#{
+                history => Padded,
+                logs => lists:sublist(lists:reverse(History), 10),
+                rules => [rule_detail(Rule) || Rule <- Rules],
+                target => target(Monitor),
+                interval_ms => Monitor#monitor.interval_ms,
+                timeout_ms => Monitor#monitor.timeout_ms,
+                sla => #{uptime => Uptime, latency => Latency, checks => Checks}
+            }};
+        {error, not_found} -> {error, not_found}
+    end.
+
+session(Cookies) ->
+    case leveilleur_auth:session_from_cookies(Cookies) of
+        {ok, Session} ->
+            Claims = Session#session.claims,
+            Name = maps:get(<<"name">>, Claims, maps:get(<<"sub">>, Claims, <<"User">>)),
+            #{
+                authenticated => true,
+                admin => leveilleur_auth:role(Session) =:= admin,
+                csrf => Session#session.csrf,
+                user_name => Name,
+                avatar => initial(Name)
+            };
+        {error, unauthorized} ->
+            #{authenticated => false, admin => false, csrf => <<>>, user_name => <<>>, avatar => <<>>}
+    end.
+
+sorted_items(Monitors, WithHistory) ->
+    Items = [item(Monitor, WithHistory) || Monitor <- Monitors],
+    lists:sort(fun(A, B) ->
+        Rank = {status_rank(maps:get(status, A)), maps:get(name, A)},
+        Other = {status_rank(maps:get(status, B)), maps:get(name, B)},
+        Rank =< Other
+    end, Items).
+
+item(Monitor, WithHistory) ->
+    Status = case leveilleur_store:read(monitor_status, Monitor#monitor.id) of
+        {ok, Current} -> Current;
+        {error, not_found} -> #monitor_status{monitor_id = Monitor#monitor.id}
+    end,
+    ActualStatus = case Monitor#monitor.enabled of true -> Status#monitor_status.status; false -> paused end,
+    Base = #{
+        id => Monitor#monitor.id,
+        name => Monitor#monitor.name,
+        project => Monitor#monitor.project_slug,
+        type => Monitor#monitor.type,
+        host => host(Monitor),
+        status => ActualStatus,
+        enabled => Monitor#monitor.enabled,
+        metric => metric(Monitor#monitor.type, ActualStatus, Status),
+        reason => Status#monitor_status.reason
+    },
+    case WithHistory of
+        false -> Base;
+        true ->
+            {ok, Results} = leveilleur_service:history(Monitor#monitor.id, 45, 0),
+            Ticks = [tick_from_result(Result) || Result <- lists:reverse(Results)],
+            Base#{
+                uptime => leveilleur_dto:uptime(Monitor#monitor.id),
+                history => lists:duplicate(max(0, 45 - length(Ticks)), #{status => pending, title => <<"No check">>}) ++ Ticks
+            }
+    end.
+
+tick_from_result(Result) ->
+    #{
+        status => leveilleur_util:status_atom(maps:get(<<"status">>, Result)),
+        title => iolist_to_binary([
+            maps:get(<<"timestamp">>, Result), <<" | ">>,
+            maps:get(<<"reason">>, Result), <<" | ">>,
+            integer_to_binary(maps:get(<<"latency_ms">>, Result)), <<"ms">>
+        ])
+    }.
+
+rule_detail(Rule) ->
+    ChannelName = case leveilleur_service:get_alert_channel(Rule#alert_rule.channel_id) of
+        {ok, Channel} -> Channel#alert_channel.name;
+        {error, not_found} -> <<"Deleted channel">>
+    end,
+    #{
+        channel => ChannelName,
+        trigger => iolist_to_binary(lists:join(<<" + ">>, [leveilleur_util:binary(S) || S <- Rule#alert_rule.trigger_on])),
+        threshold => Rule#alert_rule.failure_threshold
+    }.
+
+host(Monitor) ->
+    case Monitor#monitor.type of
+        http -> url_host(maps:get(url, Monitor#monitor.config));
+        leveilleur_node -> url_host(maps:get(url, Monitor#monitor.config));
+        tls_cert -> <<(maps:get(host, Monitor#monitor.config))/binary, ":", (integer_to_binary(maps:get(port, Monitor#monitor.config)))/binary>>
+    end.
+
+url_host(Url) ->
+    case uri_string:parse(Url) of
+        #{host := Host} -> Host;
+        _ -> Url
+    end.
+
+target(Monitor) ->
+    case Monitor#monitor.type of
+        http -> maps:get(url, Monitor#monitor.config);
+        leveilleur_node -> maps:get(url, Monitor#monitor.config);
+        tls_cert -> host(Monitor)
+    end.
+
+metric(_Type, paused, _Status) -> <<"Paused">>;
+metric(_Type, pending, _Status) -> <<"Pending">>;
+metric(tls_cert, _Actual, Status) ->
+    Days = maps:get(days_remaining, Status#monitor_status.metrics, 0),
+    [integer_to_binary(Days), <<"d left">>];
+metric(leveilleur_node, _Actual, Status) ->
+    Metrics = Status#monitor_status.metrics,
+    [integer_to_binary(maps:get(remote_down, Metrics, 0)), <<" down / ">>,
+        integer_to_binary(maps:get(remote_warn, Metrics, 0)), <<" warn">>];
+metric(http, down, Status) ->
+    case maps:get(status_code, Status#monitor_status.metrics, undefined) of
+        undefined -> Status#monitor_status.reason;
+        Code -> integer_to_binary(Code)
+    end;
+metric(http, _Actual, Status) -> [integer_to_binary(Status#monitor_status.latency_ms), <<"ms">>].
+
+status_rank(down) -> 0;
+status_rank(warn) -> 1;
+status_rank(up) -> 2;
+status_rank(pending) -> 3;
+status_rank(paused) -> 4.
+
+initial(<<First/utf8, _/binary>>) -> string:uppercase(<<First/utf8>>);
+initial(_) -> <<"U">>.

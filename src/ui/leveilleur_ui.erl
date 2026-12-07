@@ -1,0 +1,39 @@
+-module(leveilleur_ui).
+
+
+-export([
+    items/0,
+    items/1,
+    stream/1,
+    details/1,
+    session/1,
+    topbar/1,
+    monitor_card/1,
+    status_row/1,
+    uptime_card/1,
+    ticks/1,
+    tick/1
+]).
+
+
+items() -> leveilleur_ui_data:items().
+
+items(A1) -> leveilleur_ui_data:items(A1).
+
+stream(A1) -> leveilleur_ui_data:stream(A1).
+
+details(A1) -> leveilleur_ui_data:details(A1).
+
+session(A1) -> leveilleur_ui_data:session(A1).
+
+topbar(A1) -> leveilleur_ui_components:topbar(A1).
+
+monitor_card(A1) -> leveilleur_ui_components:monitor_card(A1).
+
+status_row(A1) -> leveilleur_ui_components:status_row(A1).
+
+uptime_card(A1) -> leveilleur_ui_components:uptime_card(A1).
+
+ticks(A1) -> leveilleur_ui_components:ticks(A1).
+
+tick(A1) -> leveilleur_ui_components:tick(A1).
