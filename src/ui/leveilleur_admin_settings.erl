@@ -113,7 +113,7 @@ settings(Bindings) ->
                     {label, [{for, <<"sentry-release">>}], [<<"Release">>]},
                     {input, [{id, <<"sentry-release">>}, {name, <<"release">>}, {value, sentry(release, Bindings)}, {required, true}]}
                 ]},
-                leveilleur_admin_components:checkbox_field(<<"sentry-enabled">>, <<"Enable Sentry delivery">>, sentry(enabled, Bindings)),
+                ?stateless(leveilleur_admin_components, checkbox_field, #{id => <<"sentry-enabled">>, label => <<"Enable Sentry delivery">>, checked => sentry(enabled, Bindings)}),
                 {'div', [{class, <<"form-actions">>}], [
                     {button, [{type, <<"submit">>}, {class, <<"button primary">>}], [<<"Save Sentry Settings">>]}
                 ]}
@@ -122,7 +122,7 @@ settings(Bindings) ->
         {section, [{class, <<"panel">>}], [
             {h2, [], [<<"General">>]},
             {form, [{id, <<"general-form">>}, {'data-form', <<"general">>}, {class, <<"admin-stack">>}], [
-                leveilleur_admin_components:checkbox_field(<<"setting-wallboard-public">>, <<"Public wallboard">>, maps:get(wallboard_public, ?get(settings), false)),
+                ?stateless(leveilleur_admin_components, checkbox_field, #{id => <<"setting-wallboard-public">>, label => <<"Public wallboard">>, checked => maps:get(wallboard_public, ?get(settings), false)}),
                 {'div', [{class, <<"field narrow">>}], [
                     {label, [{for, <<"setting-retention">>}], [<<"Hot retention (hours)">>]},
                     {input, [{id, <<"setting-retention">>}, {type, <<"number">>}, {min, 1}, {max, 8760}, {value, maps:get(retention_hours, ?get(settings), 24)}]}

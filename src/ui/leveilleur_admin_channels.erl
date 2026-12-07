@@ -14,33 +14,33 @@ channels(Bindings) ->
             {form, [{id, <<"channel-form">>}, {'data-form', <<"channel">>}, {class, <<"admin-stack">>}], [
                 {input, [{type, <<"hidden">>}, {id, <<"channel-id">>}]},
                 {'div', [{class, <<"form-grid">>}], [
-                    leveilleur_admin_components:field(<<"channel-name">>, <<"name">>, <<"Name">>, <<"Ops ntfy">>, <<"text">>, <<>>),
-                    leveilleur_admin_components:select_field(<<"channel-medium">>, <<"Medium">>, [<<"ntfy">>, <<"email">>, <<"webhook">>])
+                    ?stateless(leveilleur_admin_components, field, #{id => <<"channel-name">>, name => <<"name">>, label => <<"Name">>, placeholder => <<"Ops ntfy">>, type => <<"text">>, extra_class => <<>>}),
+                    ?stateless(leveilleur_admin_components, select_field, #{id => <<"channel-medium">>, label => <<"Medium">>, values => [<<"ntfy">>, <<"email">>, <<"webhook">>]})
                 ]},
                 {'div', [{id, <<"channel-config-ntfy">>}, {'data-channel-section', <<"ntfy">>}], [
                     {'div', [{class, <<"form-grid">>}], [
-                        leveilleur_admin_components:field(<<"channel-ntfy-url">>, <<"url">>, <<"Topic URL">>, <<"https://ntfy.example.com/ops">>, <<"url">>, <<"wide">>),
-                        leveilleur_admin_components:field(<<"channel-ntfy-token">>, <<"token">>, <<"Bearer token (optional)">>, <<>>, <<"password">>, <<>>),
-                        leveilleur_admin_components:field(<<"channel-ntfy-priority">>, <<"priority">>, <<"Priority">>, <<"default">>, <<"text">>, <<>>),
-                        leveilleur_admin_components:field(<<"channel-ntfy-tags">>, <<"tags">>, <<"Tags">>, <<"warning">>, <<"text">>, <<>>)
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"channel-ntfy-url">>, name => <<"url">>, label => <<"Topic URL">>, placeholder => <<"https://ntfy.example.com/ops">>, type => <<"url">>, extra_class => <<"wide">>}),
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"channel-ntfy-token">>, name => <<"token">>, label => <<"Bearer token (optional)">>, placeholder => <<>>, type => <<"password">>, extra_class => <<>>}),
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"channel-ntfy-priority">>, name => <<"priority">>, label => <<"Priority">>, placeholder => <<"default">>, type => <<"text">>, extra_class => <<>>}),
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"channel-ntfy-tags">>, name => <<"tags">>, label => <<"Tags">>, placeholder => <<"warning">>, type => <<"text">>, extra_class => <<>>})
                     ]}
                 ]},
                 {'div', [{id, <<"channel-config-email">>}, {'data-channel-section', <<"email">>}, {class, <<"hidden">>}], [
                     {'div', [{class, <<"form-grid">>}], [
-                        leveilleur_admin_components:field(<<"channel-email-relay">>, <<"relay">>, <<"SMTP relay">>, <<"smtp.example.com">>, <<"text">>, <<>>),
-                        leveilleur_admin_components:field(<<"channel-email-port">>, <<"port">>, <<"Port">>, <<"587">>, <<"number">>, <<>>),
-                        leveilleur_admin_components:field(<<"channel-email-from">>, <<"from">>, <<"From">>, <<"watch@example.com">>, <<"email">>, <<>>),
-                        leveilleur_admin_components:field(<<"channel-email-to">>, <<"to">>, <<"Recipients, comma separated">>, <<"ops@example.com">>, <<"text">>, <<>>),
-                        leveilleur_admin_components:field(<<"channel-email-username">>, <<"username">>, <<"Username (optional)">>, <<>>, <<"text">>, <<>>),
-                        leveilleur_admin_components:field(<<"channel-email-password">>, <<"password">>, <<"Password (optional)">>, <<>>, <<"password">>, <<>>),
-                        leveilleur_admin_components:select_field(<<"channel-email-tls">>, <<"STARTTLS">>, [<<"if_available">>, <<"always">>, <<"never">>]),
-                        leveilleur_admin_components:checkbox_field(<<"channel-email-ssl">>, <<"Implicit TLS">>, false)
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"channel-email-relay">>, name => <<"relay">>, label => <<"SMTP relay">>, placeholder => <<"smtp.example.com">>, type => <<"text">>, extra_class => <<>>}),
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"channel-email-port">>, name => <<"port">>, label => <<"Port">>, placeholder => <<"587">>, type => <<"number">>, extra_class => <<>>}),
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"channel-email-from">>, name => <<"from">>, label => <<"From">>, placeholder => <<"watch@example.com">>, type => <<"email">>, extra_class => <<>>}),
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"channel-email-to">>, name => <<"to">>, label => <<"Recipients, comma separated">>, placeholder => <<"ops@example.com">>, type => <<"text">>, extra_class => <<>>}),
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"channel-email-username">>, name => <<"username">>, label => <<"Username (optional)">>, placeholder => <<>>, type => <<"text">>, extra_class => <<>>}),
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"channel-email-password">>, name => <<"password">>, label => <<"Password (optional)">>, placeholder => <<>>, type => <<"password">>, extra_class => <<>>}),
+                        ?stateless(leveilleur_admin_components, select_field, #{id => <<"channel-email-tls">>, label => <<"STARTTLS">>, values => [<<"if_available">>, <<"always">>, <<"never">>]}),
+                        ?stateless(leveilleur_admin_components, checkbox_field, #{id => <<"channel-email-ssl">>, label => <<"Implicit TLS">>, checked => false})
                     ]}
                 ]},
                 {'div', [{id, <<"channel-config-webhook">>}, {'data-channel-section', <<"webhook">>}, {class, <<"hidden">>}], [
                     {'div', [{class, <<"form-grid">>}], [
-                        leveilleur_admin_components:field(<<"channel-webhook-url">>, <<"url">>, <<"Webhook URL">>, <<"https://hooks.example.com/leveilleur">>, <<"url">>, <<"wide">>),
-                        leveilleur_admin_components:textarea_field(<<"channel-webhook-headers">>, <<"Headers, one Name: value per line">>, <<"X-Api-Key: ...">>)
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"channel-webhook-url">>, name => <<"url">>, label => <<"Webhook URL">>, placeholder => <<"https://hooks.example.com/leveilleur">>, type => <<"url">>, extra_class => <<"wide">>}),
+                        ?stateless(leveilleur_admin_components, textarea_field, #{id => <<"channel-webhook-headers">>, label => <<"Headers, one Name: value per line">>, placeholder => <<"X-Api-Key: ...">>})
                     ]}
                 ]},
                 {'div', [{class, <<"form-actions">>}], [

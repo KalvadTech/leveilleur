@@ -12,10 +12,10 @@ projects(Bindings) ->
         {section, [{class, <<"panel">>}], [
             {h2, [], [<<"Project editor">>]},
             {form, [{id, <<"project-form">>}, {'data-form', <<"project">>}, {class, <<"form-grid">>}], [
-                leveilleur_admin_components:field(<<"project-slug">>, <<"slug">>, <<"Slug">>, <<"billing-api">>, <<"text">>, <<>>),
-                leveilleur_admin_components:field(<<"project-name">>, <<"name">>, <<"Name">>, <<"Billing API">>, <<"text">>, <<>>),
-                leveilleur_admin_components:select_field(<<"project-display">>, <<"Default display">>, [<<"grid">>, <<"list">>, <<"uptime_bars">>]),
-                leveilleur_admin_components:checkbox_field(<<"project-public">>, <<"Public status page">>, false),
+                ?stateless(leveilleur_admin_components, field, #{id => <<"project-slug">>, name => <<"slug">>, label => <<"Slug">>, placeholder => <<"billing-api">>, type => <<"text">>, extra_class => <<>>}),
+                ?stateless(leveilleur_admin_components, field, #{id => <<"project-name">>, name => <<"name">>, label => <<"Name">>, placeholder => <<"Billing API">>, type => <<"text">>, extra_class => <<>>}),
+                ?stateless(leveilleur_admin_components, select_field, #{id => <<"project-display">>, label => <<"Default display">>, values => [<<"grid">>, <<"list">>, <<"uptime_bars">>]}),
+                ?stateless(leveilleur_admin_components, checkbox_field, #{id => <<"project-public">>, label => <<"Public status page">>, checked => false}),
                 {'div', [{class, <<"form-actions">>}], [
                     {button, [{type, <<"submit">>}, {class, <<"button primary">>}], [<<"Save Project">>]},
                     {button, [{type, <<"button">>}, {class, <<"button secondary">>}, {'data-action', <<"new-project">>}], [<<"Reset">>]}
