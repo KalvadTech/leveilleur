@@ -68,9 +68,18 @@ details_content(Bindings) ->
                 ]}
             ]},
             {'div', [{class, <<"row-actions">>}], [
-                {a, [{class, <<"button secondary">>}, {href, <<"/">>}], [<<"Wallboard">>]},
                 case Admin of
-                    true -> {a, [{class, <<"button primary">>}, {href, <<"/admin/monitors/", (maps:get(id, Details))/binary, "/edit">>}], [<<"Edit">>]};
+                    true ->
+                        {button, [{type, <<"button">>}, {class, <<"button secondary">>}, {az_click, arizona_js:push_event(<<"check">>, #{<<"id">> => maps:get(id, Details)})}], [<<"Check Now">>]};
+                    false -> <<>>
+                end,
+                case Admin of
+                    true ->
+                        {button, [{type, <<"button">>}, {class, <<"button secondary">>}, {az_click, arizona_js:push_event(<<"toggle_pause">>, #{<<"id">> => maps:get(id, Details)})}], [pause_label(Status)]};
+                    false -> <<>>
+                end,
+                case Admin of
+                    true -> {a, [{class, <<"button primary">>}, {href, <<"/admin/monitors/", (maps:get(id, Details))/binary, "/edit">>}], [<<"Edit Monitor">>]};
                     false -> <<>>
                 end
             ]}
@@ -114,16 +123,7 @@ details_content(Bindings) ->
                 [] -> {p, [{class, <<"muted">>}], [<<"No alert rules attached.">>]};
                 Rules -> {'div', [{class, <<"rule-list">>}], [?each(fun(Rule) -> rule_row(Rule) end, Rules)]}
             end
-        ]},
-        case Admin of
-            true ->
-                {'div', [{class, <<"detail-actions">>}], [
-                    {button, [{type, <<"button">>}, {class, <<"button secondary">>}, {az_click, arizona_js:push_event(<<"check">>, #{<<"id">> => maps:get(id, Details)})}], [<<"Check Now">>]},
-                    {button, [{type, <<"button">>}, {class, <<"button secondary">>}, {az_click, arizona_js:push_event(<<"toggle_pause">>, #{<<"id">> => maps:get(id, Details)})}], [pause_label(Status)]},
-                    {a, [{class, <<"button primary">>}, {href, <<"/admin/monitors/", (maps:get(id, Details))/binary, "/edit">>}], [<<"Edit Monitor">>]}
-                ]};
-            false -> <<>>
-        end
+        ]}
     ]}).
 
 handle_event(<<"check">>, #{<<"id">> := Id}, Bindings) ->
