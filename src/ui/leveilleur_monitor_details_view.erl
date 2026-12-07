@@ -115,14 +115,14 @@ details_content(Bindings) ->
         {section, [{class, <<"panel">>}], [
             {h2, [], [<<"Last 10 checks">>]},
             {'div', [{class, <<"log-list">>}], [
-                ?each(fun(Result) -> log_row(Result) end, maps:get(logs, Details))
+                ?each(fun log_row/1, maps:get(logs, Details))
             ]}
         ]},
         {section, [{class, <<"panel">>}], [
             {h2, [], [<<"Alert rules">>]},
             case maps:get(rules, Details) of
                 [] -> {p, [{class, <<"muted">>}], [<<"No alert rules attached.">>]};
-                Rules -> {'div', [{class, <<"rule-list">>}], [?each(fun(Rule) -> rule_row(Rule) end, Rules)]}
+                Rules -> {'div', [{class, <<"rule-list">>}], [?each(fun rule_row/1, Rules)]}
             end
         ]}
     ]}).

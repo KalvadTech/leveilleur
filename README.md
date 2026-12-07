@@ -178,11 +178,15 @@ Sentry events are sanitized, queued, and sent in the background. Passwords, toke
 ## Build and verify
 
 ```bash
+rebar3 fmt
+rebar3 lint
 rebar3 compile
 rebar3 eunit
 rebar3 xref
 rebar3 as prod release
 docker build -t leveilleur .
 ```
+
+Use `rebar3 fmt --check` to check formatting without changing files. CI runs formatting, lint, compile, tests, xref, and the release build.
 
 The release requires Erlang/OTP 29 or newer. The Docker build includes ERTS and all runtime dependencies.

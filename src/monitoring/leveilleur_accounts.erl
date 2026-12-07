@@ -99,25 +99,28 @@ update_setting(_, _) -> {error, {invalid, <<"setting">>, <<"unknown setting">>}}
 bootstrap_oidc(Token, Input) ->
     attempt(fun() ->
         Config = normalize_oidc(Input),
-        case leveilleur_store:transaction(fun() ->
-            case mnesia:read(settings, bootstrap_hash, write) of
-                [#settings{value = Hash}] ->
-                    case leveilleur_util:verify_secret(Token, Hash) of
-                        true ->
-                            ok = mnesia:write(#settings{key = oidc, value = Config}),
-                            ok = mnesia:delete(settings, bootstrap_hash, write),
-                            Config;
-                        false -> mnesia:abort(invalid_token)
-                    end;
-                [] -> mnesia:abort(invalid_token)
-            end
-        end) of
+        case leveilleur_store:transaction(fun() -> consume_bootstrap(Token, Config) end) of
             {ok, SavedConfig} ->
                 ok = leveilleur_oidc:reload(),
                 {ok, SavedConfig};
             {error, Reason} -> {error, Reason}
         end
     end).
+
+consume_bootstrap(Token, Config) ->
+    case mnesia:read(settings, bootstrap_hash, write) of
+        [#settings{value = Hash}] -> consume_bootstrap_hash(Token, Hash, Config);
+        [] -> mnesia:abort(invalid_token)
+    end.
+
+consume_bootstrap_hash(Token, Hash, Config) ->
+    case leveilleur_util:verify_secret(Token, Hash) of
+        true ->
+            ok = mnesia:write(#settings{key = oidc, value = Config}),
+            ok = mnesia:delete(settings, bootstrap_hash, write),
+            Config;
+        false -> mnesia:abort(invalid_token)
+    end.
 
 list_users() ->
     lists:sort(fun(A, B) -> A#user.created_at =< B#user.created_at end, leveilleur_store:all(user)).
@@ -142,13 +145,13 @@ update_user_role(Sub, RoleInput) ->
         case leveilleur_store:read(user, Sub) of
             {ok, #user{role = admin} = Existing} when Role =:= user ->
                 Admins = [U || U <- list_users(), U#user.role =:= admin],
-                case length(Admins) > 1 of
-                    true ->
+                case Admins of
+                    [_, _ | _] ->
                         Updated = Existing#user{role = user},
                         ok = leveilleur_store:write(Updated),
                         ok = notify_change(),
                         {ok, Updated};
-                    false -> {error, {in_use, <<"the last admin cannot be demoted">>}}
+                    _ -> {error, {in_use, <<"the last admin cannot be demoted">>}}
                 end;
             {ok, Existing} ->
                 Updated = Existing#user{role = Role},

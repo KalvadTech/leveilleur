@@ -12,7 +12,9 @@
     enabled = true
 }).
 -record(check_result, {key, status, latency_ms, reason, metrics = #{}}).
--record(monitor_status, {monitor_id, status = pending, latency_ms, reason, metrics = #{}, checked_at}).
+-record(monitor_status, {
+    monitor_id, status = pending, latency_ms, reason, metrics = #{}, checked_at
+}).
 -record(alert_channel, {id, name, medium, config = #{}}).
 -record(alert_rule, {
     id,

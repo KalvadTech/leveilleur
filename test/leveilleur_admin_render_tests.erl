@@ -110,17 +110,21 @@ settings() ->
                 password => <<>>
             }
         },
-        users => [#user{
-            sub = <<"local:admin">>,
-            email = <<>>,
-            name = <<"admin">>,
-            role = admin
-        }],
-        api_keys => [#api_key{
-            id = <<"key-id">>,
-            name = <<"automation">>,
-            scopes = [read, write]
-        }]
+        users => [
+            #user{
+                sub = <<"local:admin">>,
+                email = <<>>,
+                name = <<"admin">>,
+                role = admin
+            }
+        ],
+        api_keys => [
+            #api_key{
+                id = <<"key-id">>,
+                name = <<"automation">>,
+                scopes = [read, write]
+            }
+        ]
     }),
     assert_contains(Html, [
         <<"id=\"sentry-enabled\"">>,
@@ -134,12 +138,14 @@ settings() ->
 
 projects() ->
     Html = render(leveilleur_admin_projects, projects, #{
-        projects => [#project{
-            slug = <<"infra">>,
-            name = <<"Infrastructure">>,
-            public = true,
-            display_mode = grid
-        }]
+        projects => [
+            #project{
+                slug = <<"infra">>,
+                name = <<"Infrastructure">>,
+                public = true,
+                display_mode = grid
+            }
+        ]
     }),
     assert_contains(Html, [
         <<"id=\"project-slug\"">>,
@@ -151,11 +157,13 @@ projects() ->
 
 channels() ->
     Html = render(leveilleur_admin_channels, channels, #{
-        channels => [#alert_channel{
-            id = <<"channel-id">>,
-            name = <<"Operations">>,
-            medium = ntfy
-        }]
+        channels => [
+            #alert_channel{
+                id = <<"channel-id">>,
+                name = <<"Operations">>,
+                medium = ntfy
+            }
+        ]
     }),
     assert_contains(Html, [
         <<"id=\"channel-name\"">>,
@@ -171,14 +179,18 @@ monitors() ->
 
 monitor_form() ->
     Initial = leveilleur_monitor_form_events:initial(undefined),
-    WithRule = Initial#{rules => [#{
-        key => <<"rule-1">>,
-        channel_id => <<"channel-id">>,
-        trigger_on => <<"down">>,
-        failure_threshold => <<"1">>,
-        notify_recovery => true,
-        repeat_every_ms => <<"0">>
-    }]},
+    WithRule = Initial#{
+        rules => [
+            #{
+                key => <<"rule-1">>,
+                channel_id => <<"channel-id">>,
+                trigger_on => <<"down">>,
+                failure_threshold => <<"1">>,
+                notify_recovery => true,
+                repeat_every_ms => <<"0">>
+            }
+        ]
+    },
     Bindings = maps:merge(WithRule, #{
         projects => [#project{slug = <<"default">>, name = <<"Default">>}],
         channels => [#alert_channel{id = <<"channel-id">>, name = <<"Operations">>}]
@@ -194,7 +206,7 @@ monitor_form() ->
     ]).
 
 render(Module, Function, Bindings) ->
-    Template = Module:Function(Bindings),
+    Template = apply(Module, Function, [Bindings]),
     iolist_to_binary(arizona_render:render_to_iolist(Template)).
 
 assert_contains(Html, Needles) ->

@@ -75,7 +75,7 @@ monitor_card(Bindings) ->
         ]},
         {'div', [{class, <<"card-line card-metric">>}], [
             {span, [{class, <<"mono metric ", (leveilleur_util:binary(Status))/binary, "-text">>}], [?get(metric)]},
-            {span, [{class, <<"status-dot ", (leveilleur_util:binary(Status))/binary>>}] , []}
+            {span, [{class, <<"status-dot ", (leveilleur_util:binary(Status))/binary>>}], []}
         ]}
     ]}).
 

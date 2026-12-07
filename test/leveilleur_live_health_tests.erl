@@ -5,16 +5,15 @@
 -include("leveilleur.hrl").
 
 live_health_test_() ->
-    {setup, fun setup/0, fun cleanup/1,
-        fun(#{monitor_id := MonitorId}) ->
-            {inorder, [
-                {"wallboard refreshes counts", fun() -> wallboard(MonitorId) end},
-                {"admin refreshes counts", fun() -> admin(MonitorId) end},
-                {"project status refreshes counts", fun() -> status(MonitorId) end},
-                {"monitor details refresh counts", fun() -> details(MonitorId) end},
-                {"monitor form refreshes counts", fun() -> monitor_form(MonitorId) end}
-            ]}
-        end}.
+    {setup, fun setup/0, fun cleanup/1, fun(#{monitor_id := MonitorId}) ->
+        {inorder, [
+            {"wallboard refreshes counts", fun() -> wallboard(MonitorId) end},
+            {"admin refreshes counts", fun() -> admin(MonitorId) end},
+            {"project status refreshes counts", fun() -> status(MonitorId) end},
+            {"monitor details refresh counts", fun() -> details(MonitorId) end},
+            {"monitor form refreshes counts", fun() -> monitor_form(MonitorId) end}
+        ]}
+    end}.
 
 wallboard(MonitorId) ->
     set_down(MonitorId),
@@ -30,7 +29,9 @@ wallboard(MonitorId) ->
         empty => false,
         filtered_empty => false
     },
-    {Updated, #{}, []} = leveilleur_wallboard_view:handle_info({check_result, MonitorId, down}, State),
+    {Updated, #{}, []} = leveilleur_wallboard_view:handle_info(
+        {check_result, MonitorId, down}, State
+    ),
     assert_down(Updated).
 
 admin(MonitorId) ->
@@ -61,7 +62,9 @@ details(MonitorId) ->
         details => leveilleur_ui:details(MonitorId),
         counts => #{down => 0, warn => 0, up => 1}
     },
-    {Updated, #{}, []} = leveilleur_monitor_details_view:handle_info({check_result, MonitorId, down}, State),
+    {Updated, #{}, []} = leveilleur_monitor_details_view:handle_info(
+        {check_result, MonitorId, down}, State
+    ),
     assert_down(Updated).
 
 monitor_form(MonitorId) ->
@@ -70,7 +73,9 @@ monitor_form(MonitorId) ->
         counts => #{down => 0, warn => 0, up => 1},
         form => #{name => <<"Unchanged">>}
     },
-    {Updated, #{}, []} = leveilleur_monitor_form_view:handle_info({check_result, MonitorId, down}, State),
+    {Updated, #{}, []} = leveilleur_monitor_form_view:handle_info(
+        {check_result, MonitorId, down}, State
+    ),
     assert_down(Updated),
     ?assertEqual(#{name => <<"Unchanged">>}, maps:get(form, Updated)).
 
@@ -88,7 +93,9 @@ set_down(MonitorId) ->
     }).
 
 setup() ->
-    Dir = filename:join("/tmp", "leveilleur-health-" ++ integer_to_list(erlang:unique_integer([positive]))),
+    Dir = filename:join(
+        "/tmp", "leveilleur-health-" ++ integer_to_list(erlang:unique_integer([positive]))
+    ),
     PreviousDir = application:get_env(mnesia, dir),
     ok = filelib:ensure_path(Dir),
     ok = application:set_env(mnesia, dir, Dir),
@@ -105,13 +112,16 @@ setup() ->
         {api_key, set, record_info(fields, api_key)},
         {user, set, record_info(fields, user)}
     ],
-    lists:foreach(fun({Table, Type, Attributes}) ->
-        {atomic, ok} = mnesia:create_table(Table, [
-            {attributes, Attributes},
-            {ram_copies, [node()]},
-            {type, Type}
-        ])
-    end, Tables),
+    lists:foreach(
+        fun({Table, Type, Attributes}) ->
+            {atomic, ok} = mnesia:create_table(Table, [
+                {attributes, Attributes},
+                {ram_copies, [node()]},
+                {type, Type}
+            ])
+        end,
+        Tables
+    ),
     {atomic, ok} = mnesia:add_table_index(alert_rule, monitor_id),
     {atomic, ok} = mnesia:add_table_index(alert_rule, channel_id),
     ok = mnesia:wait_for_tables([Table || {Table, _, _} <- Tables], 5000),

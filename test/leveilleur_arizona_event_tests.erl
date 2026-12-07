@@ -52,8 +52,20 @@ wallboard_project() ->
 
 wallboard_state() ->
     Items = [
-        #{id => <<"api">>, name => <<"API">>, host => <<"api.example.com">>, status => up, project => <<"infra">>},
-        #{id => <<"web">>, name => <<"Web">>, host => <<"web.example.com">>, status => down, project => <<"public">>}
+        #{
+            id => <<"api">>,
+            name => <<"API">>,
+            host => <<"api.example.com">>,
+            status => up,
+            project => <<"infra">>
+        },
+        #{
+            id => <<"web">>,
+            name => <<"Web">>,
+            host => <<"web.example.com">>,
+            status => down,
+            project => <<"public">>
+        }
     ],
     #{
         items => Items,
@@ -68,14 +80,21 @@ stream_ids(State) ->
 
 monitor_type_change() ->
     Payload = (monitor_payload())#{<<"intent">> => <<"type:tls_cert">>},
-    {State, #{}, []} = leveilleur_monitor_form_events:handle(<<"submit">>, Payload, monitor_state()),
+    {State, #{}, []} = leveilleur_monitor_form_events:handle(
+        <<"submit">>, Payload, monitor_state()
+    ),
     ?assertEqual(tls_cert, maps:get(monitor_type, State)),
     ?assertEqual(<<"API">>, maps:get(name, maps:get(form, State))),
-    ?assertEqual(<<"https://api.example.com/health">>, maps:get(url, maps:get(http, maps:get(configs, maps:get(form, State))))).
+    ?assertEqual(
+        <<"https://api.example.com/health">>,
+        maps:get(url, maps:get(http, maps:get(configs, maps:get(form, State))))
+    ).
 
 monitor_rule_changes() ->
     Payload = (monitor_payload())#{<<"intent">> => <<"add_rule">>},
-    {Added, #{}, []} = leveilleur_monitor_form_events:handle(<<"submit">>, Payload, monitor_state()),
+    {Added, #{}, []} = leveilleur_monitor_form_events:handle(
+        <<"submit">>, Payload, monitor_state()
+    ),
     ?assertEqual(1, length(maps:get(rules, Added))),
     RulePayload = Payload#{
         <<"intent">> => <<"remove_rule:0">>,
@@ -90,7 +109,10 @@ monitor_rule_changes() ->
 
 monitor_unauthorized() ->
     State = (monitor_state())#{admin => false},
-    ?assertEqual({State, #{}, []}, leveilleur_monitor_form_events:handle(<<"submit">>, monitor_payload(), State)).
+    ?assertEqual(
+        {State, #{}, []},
+        leveilleur_monitor_form_events:handle(<<"submit">>, monitor_payload(), State)
+    ).
 
 monitor_state() ->
     (leveilleur_monitor_form_events:initial(undefined))#{
@@ -117,15 +139,21 @@ monitor_payload() ->
 
 delete_confirmation() ->
     State = #{admin => true, confirm_delete => undefined},
-    Payload = #{<<"type">> => <<"project">>, <<"id">> => <<"infra">>, <<"label">> => <<"Infrastructure">>},
+    Payload = #{
+        <<"type">> => <<"project">>, <<"id">> => <<"infra">>, <<"label">> => <<"Infrastructure">>
+    },
     {Pending, #{}, [_Show]} = leveilleur_admin_events:handle(<<"request_delete">>, Payload, State),
-    ?assertEqual({<<"project">>, <<"infra">>, <<"Infrastructure">>}, maps:get(confirm_delete, Pending)),
+    ?assertEqual(
+        {<<"project">>, <<"infra">>, <<"Infrastructure">>}, maps:get(confirm_delete, Pending)
+    ),
     {Cancelled, #{}, [_Close]} = leveilleur_admin_events:handle(<<"cancel_delete">>, #{}, Pending),
     ?assertEqual(undefined, maps:get(confirm_delete, Cancelled)).
 
 channel_medium() ->
     State = #{admin => true, channel_form => #{name => <<"Ops">>, medium => <<"ntfy">>}},
-    {Updated, #{}, []} = leveilleur_admin_events:handle(<<"channel_medium">>, #{<<"value">> => <<"email">>}, State),
+    {Updated, #{}, []} = leveilleur_admin_events:handle(
+        <<"channel_medium">>, #{<<"value">> => <<"email">>}, State
+    ),
     ?assertEqual(#{name => <<"Ops">>, medium => <<"email">>}, maps:get(channel_form, Updated)).
 
 dark_layout() ->
@@ -159,22 +187,27 @@ feedback_templates() ->
     Confirm = render(leveilleur_admin_components, confirm_delete, #{
         confirm_delete => {<<"project">>, <<"infra">>, <<"Infrastructure">>}
     }),
-    assert_contains(Confirm, [<<"Confirm delete">>, <<"Delete Infrastructure?">>, <<"confirm_delete">>]),
+    assert_contains(Confirm, [
+        <<"Confirm delete">>, <<"Delete Infrastructure?">>, <<"confirm_delete">>
+    ]),
     Toast = render(leveilleur_ui_components, toast, #{toast => {error, <<"Save failed">>}}),
     assert_contains(Toast, [<<"Save failed">>, <<"dismiss_toast">>]).
 
 render(Module, Function, Bindings) ->
-    Template = Module:Function(Bindings),
+    Template = apply(Module, Function, [Bindings]),
     Html = iolist_to_binary(arizona_render:render_to_iolist(Template)),
     iolist_to_binary(re:replace(Html, <<"<!--(?:az:[^>]*|/az)-->">>, <<>>, [global])).
 
 assert_contains(Html, Needles) ->
-    lists:foreach(fun(Needle) ->
-        case binary:match(Html, Needle) of
-            nomatch -> erlang:error({missing, Needle});
-            _ -> ok
-        end
-    end, Needles).
+    lists:foreach(
+        fun(Needle) ->
+            case binary:match(Html, Needle) of
+                nomatch -> erlang:error({missing, Needle});
+                _ -> ok
+            end
+        end,
+        Needles
+    ).
 
 assert_not_contains(Html, Needles) ->
     lists:foreach(fun(Needle) -> ?assertEqual(nomatch, binary:match(Html, Needle)) end, Needles).

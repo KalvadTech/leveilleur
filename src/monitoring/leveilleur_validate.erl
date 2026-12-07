@@ -113,7 +113,7 @@ slug(_) -> invalid(<<"slug">>, <<"must be a string">>).
 
 url(Value, Field) when is_binary(Value) ->
     try uri_string:parse(Value) of
-        #{scheme := Scheme, host := Host} when (Scheme =:= <<"http">> orelse Scheme =:= <<"https">>), byte_size(Host) > 0 -> Value;
+        #{scheme := Scheme, host := Host} when (Scheme =:= <<"http">> orelse Scheme =:= <<"https">>) andalso byte_size(Host) > 0 -> Value;
         _ -> invalid(Field, <<"must be an absolute HTTP or HTTPS URL">>)
     catch
         _:_ -> invalid(Field, <<"must be an absolute HTTP or HTTPS URL">>)

@@ -48,13 +48,13 @@ certificate_status(Der, Config) ->
     },
     CriticalDays = maps:get(critical_days, Config, 3),
     WarnDays = maps:get(warn_days, Config, 14),
-    if
-        SecondsLeft =< 0 -> {down, <<"certificate has expired">>, Metrics};
-        DaysLeft =< CriticalDays ->
+    case {SecondsLeft =< 0, DaysLeft =< CriticalDays, DaysLeft =< WarnDays} of
+        {true, _, _} -> {down, <<"certificate has expired">>, Metrics};
+        {false, true, _} ->
             {down, iolist_to_binary(io_lib:format("certificate expires in ~b days", [DaysLeft])), Metrics};
-        DaysLeft =< WarnDays ->
+        {false, false, true} ->
             {warn, iolist_to_binary(io_lib:format("certificate expires in ~b days", [DaysLeft])), Metrics};
-        true -> {ok, Metrics}
+        _ -> {ok, Metrics}
     end.
 
 certificate_time({utcTime, Value}) ->

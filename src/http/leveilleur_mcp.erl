@@ -51,14 +51,11 @@ tools(_State) ->
     } || {Name, Description, Required} <- Definitions].
 
 handle_tool(Name, Args, _Ctx, State) ->
-    case erlang:binary_to_existing_atom(Name) of
-        Known ->
-            try do_call(Known, Args) of
-                {ok, Data} -> reply(Data, State);
-                {error, Reason} -> {error, leveilleur_dto:error(Reason), State}
-            catch
-                _:_ -> {error, <<"tool call failed">>, State}
-            end
+    try do_call(binary_to_existing_atom(Name), Args) of
+        {ok, Data} -> reply(Data, State);
+        {error, Reason} -> {error, leveilleur_dto:error(Reason), State}
+    catch
+        _:_ -> {error, <<"tool call failed">>, State}
     end.
 
 resources(_State) ->
