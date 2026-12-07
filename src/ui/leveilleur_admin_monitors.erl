@@ -32,7 +32,7 @@ monitors(Bindings) ->
 
 pause_label(Enabled) ->
     case Enabled of
-        true -> <<"Unpause">>;
-        false -> <<"Pause">>;
+        true -> <<"Pause">>;
+        false -> <<"Unpause">>;
         _ -> <<"Pause">>
     end.
