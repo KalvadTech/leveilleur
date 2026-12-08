@@ -15,9 +15,10 @@ initial(MonitorId) ->
     end.
 
 handle(Event, Payload, Bindings) ->
-    case maps:get(admin, Bindings, false) of
-        true -> authorized(Event, Payload, Bindings);
-        false -> {Bindings, #{}, []}
+    case leveilleur_ui:authorization(Bindings) of
+        admin -> authorized(Event, Payload, Bindings);
+        user -> {leveilleur_ui:refresh_auth(Bindings), #{}, []};
+        unauthorized -> {leveilleur_ui:refresh_auth(Bindings), #{}, [arizona_js:reload()]}
     end.
 
 authorized(<<"dismiss_toast">>, _Payload, Bindings) ->

@@ -10,7 +10,10 @@
     counts/1,
     stream/1,
     details/1,
-    session/1
+    session/1,
+    authorization/1,
+    refresh_auth/1,
+    auth_info/2
 ]).
 
 items() -> sorted_items(leveilleur_service:list_monitors(), false).
@@ -62,11 +65,60 @@ session(Cookies) ->
                 admin => leveilleur_auth:role(Session) =:= admin,
                 csrf => Session#session.csrf,
                 user_name => Name,
-                avatar => initial(Name)
+                avatar => initial(Name),
+                auth_cookies => Cookies,
+                session_id => Session#session.id,
+                subject => maps:get(<<"sub">>, Claims, undefined)
             };
         {error, unauthorized} ->
-            #{authenticated => false, admin => false, csrf => <<>>, user_name => <<>>, avatar => <<>>}
+            #{
+                authenticated => false,
+                admin => false,
+                csrf => <<>>,
+                user_name => <<>>,
+                avatar => <<>>,
+                auth_cookies => Cookies,
+                session_id => undefined,
+                subject => undefined
+            }
     end.
+
+authorization(Bindings) ->
+    case maps:get(auth_cookies, Bindings, undefined) of
+        undefined ->
+            case maps:get(admin, Bindings, false) of
+                true -> admin;
+                false -> user
+            end;
+        Cookies ->
+            case leveilleur_auth:session_from_cookies(Cookies) of
+                {ok, Session} ->
+                    case leveilleur_auth:role(Session) of
+                        admin -> admin;
+                        _ -> user
+                    end;
+                {error, unauthorized} -> unauthorized
+            end
+    end.
+
+refresh_auth(Bindings) ->
+    case maps:get(auth_cookies, Bindings, undefined) of
+        undefined -> Bindings;
+        Cookies -> maps:merge(Bindings, session(Cookies))
+    end.
+
+auth_info({session_revoked, Id}, Bindings) ->
+    case maps:get(session_id, Bindings, undefined) of
+        Id -> {refresh_auth(Bindings), #{}, [arizona_js:reload()]};
+        _ -> {Bindings, #{}, []}
+    end;
+auth_info({role_changed, Subject}, Bindings) ->
+    case maps:get(subject, Bindings, undefined) of
+        Subject -> {refresh_auth(Bindings), #{}, [arizona_js:reload()]};
+        _ -> {Bindings, #{}, []}
+    end;
+auth_info(_Info, Bindings) ->
+    {Bindings, #{}, []}.
 
 sorted_items(Monitors, WithHistory) ->
     Items = [item(Monitor, WithHistory) || Monitor <- Monitors],

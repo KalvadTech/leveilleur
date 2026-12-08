@@ -5,9 +5,10 @@
 -export([handle/3, refresh/1, clear_toast/2]).
 
 handle(Event, Payload, Bindings) ->
-    case maps:get(admin, Bindings, false) of
-        true -> authorized(Event, Payload, Bindings);
-        false -> {Bindings, #{}, []}
+    case leveilleur_ui:authorization(Bindings) of
+        admin -> authorized(Event, Payload, Bindings);
+        user -> {leveilleur_ui:refresh_auth(Bindings), #{}, []};
+        unauthorized -> {leveilleur_ui:refresh_auth(Bindings), #{}, [arizona_js:reload()]}
     end.
 
 authorized(<<"dismiss_toast">>, _Payload, Bindings) ->
@@ -116,7 +117,8 @@ authorized(<<"save_smtp">>, Payload, Bindings) ->
 authorized(_Event, _Payload, Bindings) ->
     {Bindings, #{}, []}.
 
-refresh(Bindings) ->
+refresh(Bindings0) ->
+    Bindings = leveilleur_ui:refresh_auth(Bindings0),
     Items = leveilleur_ui:items(),
     Bindings#{
         monitors => arizona_stream:reset(maps:get(monitors, Bindings), Items),

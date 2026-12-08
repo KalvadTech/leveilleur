@@ -9,6 +9,7 @@ mount(Bindings) ->
     _ = case ?connected of
         true ->
             _ = ?subscribe(leveilleur_checks),
+            _ = ?subscribe(leveilleur_auth),
             ?subscribe(leveilleur_config);
         false -> ok
     end,
@@ -127,32 +128,36 @@ details_content(Bindings) ->
         ]}
     ]}).
 
-handle_event(<<"check">>, #{<<"id">> := Id}, Bindings) ->
-    case ?get(admin) of
-        true -> _ = leveilleur_service:check_now(Id);
-        false -> ok
+handle_event(Event, Payload, Bindings) ->
+    case leveilleur_ui:authorization(Bindings) of
+        admin -> authorized_event(Event, Payload, Bindings);
+        user -> {leveilleur_ui:refresh_auth(Bindings), #{}, []};
+        unauthorized -> {leveilleur_ui:refresh_auth(Bindings), #{}, [arizona_js:reload()]}
+    end.
+
+authorized_event(<<"check">>, #{<<"id">> := Id}, Bindings) ->
+    _ = leveilleur_service:check_now(Id),
+    {refresh(Bindings), #{}, []};
+authorized_event(<<"toggle_pause">>, #{<<"id">> := Id}, Bindings) ->
+    case leveilleur_service:get_monitor(Id) of
+        {ok, #monitor{enabled = true}} -> _ = leveilleur_service:pause_monitor(Id), ok;
+        {ok, #monitor{enabled = false}} -> _ = leveilleur_service:resume_monitor(Id), ok;
+        {error, not_found} -> ok
     end,
     {refresh(Bindings), #{}, []};
-handle_event(<<"toggle_pause">>, #{<<"id">> := Id}, Bindings) ->
-    case ?get(admin) of
-        true ->
-            case leveilleur_service:get_monitor(Id) of
-                {ok, #monitor{enabled = true}} -> _ = leveilleur_service:pause_monitor(Id), ok;
-                {ok, #monitor{enabled = false}} -> _ = leveilleur_service:resume_monitor(Id), ok;
-                {error, not_found} -> ok
-            end;
-        false -> ok
-    end,
-    {refresh(Bindings), #{}, []};
-handle_event(_Event, _Payload, Bindings) -> {Bindings, #{}, []}.
+authorized_event(_Event, _Payload, Bindings) ->
+    {Bindings, #{}, []}.
 
 handle_info({check_result, _Monitor, _Result}, Bindings) -> {refresh(Bindings), #{}, []};
 handle_info(config_changed, Bindings) -> {refresh(Bindings), #{}, []};
+handle_info({session_revoked, _} = Info, Bindings) -> leveilleur_ui:auth_info(Info, Bindings);
+handle_info({role_changed, _} = Info, Bindings) -> leveilleur_ui:auth_info(Info, Bindings);
 handle_info(_Info, Bindings) -> {Bindings, #{}, []}.
 
 unmount(_Bindings) -> ok.
 
-refresh(Bindings) ->
+refresh(Bindings0) ->
+    Bindings = leveilleur_ui:refresh_auth(Bindings0),
     Bindings#{
         details => leveilleur_ui:details(maps:get(monitor_id, Bindings)),
         counts => leveilleur_ui:counts()

@@ -82,7 +82,10 @@ handle(<<"/logout">>, <<"POST">>, Req0) ->
                         true ->
                             case leveilleur_auth:cookie_token(Req1) of
                                 undefined -> ok;
-                                Token -> _ = leveilleur_store:delete_session(Token), ok
+                                Token ->
+                                    _ = leveilleur_store:delete_session(Token),
+                                    arizona_pubsub:broadcast(leveilleur_auth, {session_revoked, Session#session.id}),
+                                    ok
                             end,
                             Req2 = leveilleur_http_util:clear_session_cookie(Req1),
                             leveilleur_http_util:redirect(303, <<"/">>, Req2);

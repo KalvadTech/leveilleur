@@ -150,6 +150,7 @@ update_user_role(Sub, RoleInput) ->
                         Updated = Existing#user{role = user},
                         ok = leveilleur_store:write(Updated),
                         ok = notify_change(),
+                        arizona_pubsub:broadcast(leveilleur_auth, {role_changed, Sub}),
                         {ok, Updated};
                     _ -> {error, {in_use, <<"the last admin cannot be demoted">>}}
                 end;
@@ -157,6 +158,7 @@ update_user_role(Sub, RoleInput) ->
                 Updated = Existing#user{role = Role},
                 ok = leveilleur_store:write(Updated),
                 ok = notify_change(),
+                arizona_pubsub:broadcast(leveilleur_auth, {role_changed, Sub}),
                 {ok, Updated};
             {error, not_found} -> {error, not_found}
         end

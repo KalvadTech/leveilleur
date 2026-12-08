@@ -9,6 +9,7 @@ mount(Bindings) ->
     _ = case ?connected of
         true ->
             _ = ?subscribe(leveilleur_checks),
+            _ = ?subscribe(leveilleur_auth),
             ?subscribe(leveilleur_config);
         false -> ok
     end,
@@ -92,11 +93,14 @@ handle_event(_Event, _Payload, Bindings) -> {Bindings, #{}, []}.
 
 handle_info({check_result, _Monitor, _Result}, Bindings) -> {refresh(Bindings), #{}, []};
 handle_info(config_changed, Bindings) -> {refresh(Bindings), #{}, []};
+handle_info({session_revoked, _} = Info, Bindings) -> leveilleur_ui:auth_info(Info, Bindings);
+handle_info({role_changed, _} = Info, Bindings) -> leveilleur_ui:auth_info(Info, Bindings);
 handle_info(_Info, Bindings) -> {Bindings, #{}, []}.
 
 unmount(_Bindings) -> ok.
 
-refresh(Bindings) ->
+refresh(Bindings0) ->
+    Bindings = leveilleur_ui:refresh_auth(Bindings0),
     Items = leveilleur_ui:items(),
     State = Bindings#{
         items => Items,
