@@ -48,6 +48,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 ::-webkit-scrollbar-track { background: var(--bg); }
 ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 0; }
 .hidden { display: none !important; }
+.app-shell:focus { outline: none; }
 .mono, code, pre, kbd, .metric, .health-pill, .status-label, .type-badge {
   font-family: "Noto Sans Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
 }
