@@ -70,6 +70,23 @@ docker exec leveilleur \
 
 An admin key can also include the `admin` scope. API keys are shown once. Only hashes are stored.
 
+## Releases
+
+Version tags trigger the release workflow. It runs formatting, lint, compile, tests, xref, and the release build before publishing to GHCR.
+
+Update the version in `rebar.config` and `src/leveilleur.app.src`, then create and push a signed tag:
+
+```bash
+git tag -s v0.1.0 -m "v0.1.0"
+git push origin v0.1.0
+```
+
+The workflow publishes `ghcr.io/kalvadtech/leveilleur:v0.1.0` and updates `ghcr.io/kalvadtech/leveilleur:latest`.
+
+```bash
+docker pull ghcr.io/kalvadtech/leveilleur:v0.1.0
+```
+
 ## Backup and restore
 
 Create an online-consistent backup of Mnesia and all Parquet history:
@@ -92,6 +109,22 @@ docker exec leveilleur \
 Restore stops the application briefly, replaces Mnesia and history, and starts the application again. The command prints a `/data/pre-restore-TIMESTAMP-ID` path. This directory contains the previous data for rollback. Keep it until the restored service is verified. Invalid archives are rejected before the application stops.
 
 To roll back a restore, run `backup create`, then restore the archive that was created before the change. The `pre-restore` directory is also a direct copy of the prior Mnesia and history data. Restore archives only on a compatible Le Veilleur version, and test the restore before an upgrade.
+
+## Upgrade and rollback
+
+Create a backup and copy it to separate storage before an upgrade. Pull the new version, stop the old container, and start a new container with the same named volume. Do not run two containers on the same data volume at once, and do not delete the volume during the upgrade.
+
+```bash
+docker stop leveilleur
+docker rm leveilleur
+docker run -d --name leveilleur \
+  -p 8080:8080 \
+  -v leveilleur_data:/data \
+  --restart unless-stopped \
+  ghcr.io/kalvadtech/leveilleur:v0.1.0
+```
+
+Keep the previous image tag and backup until health checks and monitor checks pass. To roll back, start the previous image with the same volume. If the new version changed stored data, restore a compatible pre-upgrade archive with `backup restore` after starting the previous image.
 
 ## Main URLs
 
