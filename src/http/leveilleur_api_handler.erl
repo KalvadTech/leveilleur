@@ -92,6 +92,10 @@ route([<<"alert-channels">>, Id], Method, Input, _Req) ->
         <<"DELETE">> -> no_content(leveilleur_service:delete_alert_channel(Id));
         _ -> {error, method_not_allowed}
     end;
+route([<<"alert-channels">>, Id, <<"preview">>], <<"POST">>, Input, _Req) ->
+    Kind = maps:get(<<"kind">>, Input, <<"alert">>),
+    MonitorId = maps:get(<<"monitor_id">>, Input, <<>>),
+    service(leveilleur_service:preview_alert_channel(Id, Kind, MonitorId), fun(V) -> V end, 200);
 route([<<"alert-channels">>, Id, <<"test">>], <<"POST">>, _Input, _Req) ->
     service(leveilleur_service:test_alert_channel(Id), fun(_) -> #{<<"sent">> => true} end, 200);
 route([<<"alert-rules">>], <<"GET">>, _Input, Req) ->

@@ -25,6 +25,7 @@
     update_alert_channel/2,
     delete_alert_channel/1,
     test_alert_channel/1,
+    preview_alert_channel/3,
     list_alert_rules/0,
     list_alert_rules/1,
     get_alert_rule/1,
@@ -102,6 +103,8 @@ update_alert_channel(A1, A2) -> leveilleur_alerts:update_alert_channel(A1, A2).
 delete_alert_channel(A1) -> leveilleur_alerts:delete_alert_channel(A1).
 
 test_alert_channel(A1) -> leveilleur_alerts:test_alert_channel(A1).
+
+preview_alert_channel(A1, A2, A3) -> leveilleur_alerts:preview_alert_channel(A1, A2, A3).
 
 list_alert_rules() -> leveilleur_alerts:list_alert_rules().
 

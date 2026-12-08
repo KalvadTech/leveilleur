@@ -432,3 +432,9 @@ textarea { resize: vertical; width: 100%; font-family: "Noto Sans Mono", "JetBra
   .incident-row { grid-template-columns: 65px minmax(0, 1fr); }
   .incident-row > .mono { grid-column: 2; }
 }
+.notification-preview { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.notification-preview h3 { margin: 0 0 5px; padding: 0; border: 0; }
+.alert-preview-frame { max-height: 560px; margin: 14px 0; border: 1px solid var(--border-strong); background: #f4f4f4; overflow: auto; }
+.notification-source { max-height: 480px; padding: 14px; border: 1px solid var(--border); background: #101010; color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; font-size: 11px; line-height: 1.6; }
+.notification-preview details { margin: 12px 0; }
+.notification-preview summary { cursor: pointer; color: var(--text-soft); }

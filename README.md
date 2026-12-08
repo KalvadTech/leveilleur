@@ -12,6 +12,7 @@ Le Veilleur is a self-hosted uptime monitor written in pure Erlang/OTP. It runs 
 - REST API and MCP on the same Cowboy listener.
 - Mnesia for configuration and 24h of results, Parquet for older results.
 - Email, ntfy, and webhook alerts with thresholds, recovery, and repeat rules.
+- Alert, recovery, and test previews with rendered email HTML, ntfy Markdown, and webhook JSON.
 - Recurring maintenance windows with monitor/project scope and IANA timezones.
 - Project health and uptime SVG badges.
 - Global and project announcements with a public seven-day incident timeline.
@@ -192,6 +193,12 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
 Get long-term history with `GET /api/v1/monitors/MONITOR_ID/history?days=7`. Use `1`, `7`, or `30` days. The response includes checks, uptime, latency stats, daily availability, and downtime periods. Without `days`, the endpoint keeps its recent-result behavior. MCP `get_monitor_history` accepts the same optional `days` parameter.
 
 MCP requires a write-scoped credential. Read-only keys can use REST read endpoints. MCP cannot access OIDC settings, bootstrap tokens, API keys, SMTP defaults, retention settings, or Sentry settings.
+
+## Alert previews
+
+Open **Admin > Alert Channels > Notification preview** to render an alert, recovery, or test event. Email shows the rendered HTML and plain-text version, ntfy shows the Markdown body, and webhooks show the JSON event. Preview mode never sends a notification or reads delivery credentials.
+
+The REST endpoint is `POST /api/v1/alert-channels/:id/preview` with `kind` set to `alert`, `recovery`, or `test`, and an optional `monitor_id` for test events.
 
 ## Maintenance windows
 

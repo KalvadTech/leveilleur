@@ -27,6 +27,8 @@ mount(Bindings) ->
         project_form => #{},
         editing_channel => undefined,
         channel_form => #{medium => <<"ntfy">>},
+        preview => undefined,
+        preview_form => #{kind => <<"alert">>},
         maintenance_windows => leveilleur_service:list_maintenance_windows(),
         editing_maintenance => undefined,
         maintenance_form => #{timezone => <<"UTC">>},
@@ -77,6 +79,9 @@ render(Bindings) ->
                     });
                     channels -> ?stateless(leveilleur_admin_ui, channels, #{
                         channels => ?get(channels),
+                        monitors => ?get(monitors),
+                        preview => ?get(preview),
+                        preview_form => ?get(preview_form),
                         form => ?get(channel_form),
                         editing => ?get(editing_channel)
                     });

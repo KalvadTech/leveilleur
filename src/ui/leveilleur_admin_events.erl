@@ -79,6 +79,20 @@ authorized(<<"save_channel">>, Payload, Bindings) ->
         {ok, _} -> success(reset_channel(Bindings), <<"Channel saved">>);
         {error, Reason} -> failure(Bindings#{channel_form => Payload}, Reason)
     end;
+authorized(<<"preview_channel">>, Payload, Bindings) ->
+    ChannelId = case leveilleur_ui_form:text(channel_id, Payload, <<>>) of
+        <<>> -> leveilleur_ui_form:text(id, Payload, <<>>);
+        Value -> Value
+    end,
+    MonitorId = preview_monitor_id(Payload, Bindings),
+    Kind = leveilleur_ui_form:text(kind, Payload, <<"alert">>),
+    Form = #{channel_id => ChannelId, monitor_id => MonitorId, kind => Kind},
+    case leveilleur_service:preview_alert_channel(ChannelId, Kind, MonitorId) of
+        {ok, Preview} -> {Bindings#{preview => Preview, preview_form => Form}, #{}, []};
+        {error, Reason} -> failure(Bindings#{preview_form => Form}, Reason)
+    end;
+authorized(<<"close_preview">>, _Payload, Bindings) ->
+    {Bindings#{preview => undefined}, #{}, []};
 authorized(<<"test_channel">>, #{<<"id">> := Id}, Bindings) ->
     finish(leveilleur_service:test_alert_channel(Id), Bindings, <<"Test notification sent">>);
 authorized(<<"edit_maintenance">>, #{<<"id">> := Id}, Bindings) ->
@@ -245,6 +259,17 @@ reset_maintenance(Bindings) ->
 
 reset_announcement(Bindings) ->
     Bindings#{editing_announcement => undefined, announcement_form => #{starts_at => erlang:system_time(millisecond)}}.
+
+preview_monitor_id(Payload, Bindings) ->
+    case leveilleur_ui_form:text(monitor_id, Payload, <<>>) of
+        <<>> ->
+            Items = arizona_stream:to_list(maps:get(monitors, Bindings, leveilleur_ui:stream([]))),
+            case Items of
+                [First | _] -> maps:get(id, First);
+                [] -> <<>>
+            end;
+        Value -> Value
+    end.
 
 time_minutes(Key, Payload) ->
     case leveilleur_ui_form:value(Key, Payload, 0) of

@@ -9,6 +9,7 @@
     update_alert_channel/2,
     delete_alert_channel/1,
     test_alert_channel/1,
+    preview_alert_channel/3,
     list_alert_rules/0,
     list_alert_rules/1,
     get_alert_rule/1,
@@ -56,6 +57,74 @@ delete_alert_channel(Id) ->
     end.
 
 test_alert_channel(Id) -> leveilleur_alerter:test_channel(Id).
+
+preview_alert_channel(Id, KindInput, MonitorId) ->
+    case get_alert_channel(Id) of
+        {ok, Channel} ->
+            case preview_event(KindInput, MonitorId) of
+                {ok, Event} ->
+                    {ok, #{
+                        <<"channel_name">> => Channel#alert_channel.name,
+                        <<"medium">> => leveilleur_util:binary(Channel#alert_channel.medium),
+                        <<"subject">> => leveilleur_alert_template:subject(Event),
+                        <<"title">> => leveilleur_alert_template:title(Event),
+                        <<"text">> => leveilleur_alert_template:text(Event),
+                        <<"markdown">> => leveilleur_alert_template:markdown(Event),
+                        <<"html">> => leveilleur_alert_template:html(Event),
+                        <<"json">> => leveilleur_util:json_encode(Event)
+                    }};
+                {error, Reason} -> {error, Reason}
+            end;
+        {error, not_found} -> {error, not_found}
+    end.
+
+preview_event(Kind, MonitorId) when Kind =:= alert; Kind =:= <<"alert">> ->
+    monitor_preview_event(alert, MonitorId);
+preview_event(Kind, MonitorId) when Kind =:= recovery; Kind =:= <<"recovery">> ->
+    monitor_preview_event(recovery, MonitorId);
+preview_event(Kind, _MonitorId) when Kind =:= test; Kind =:= <<"test">> ->
+    {ok, #{
+        kind => test,
+        monitor_name => <<"Le Veilleur test">>,
+        status => up,
+        reason => <<"test notification">>,
+        checked_at => erlang:system_time(millisecond)
+    }};
+preview_event(_Kind, _MonitorId) ->
+    {error, {invalid, <<"kind">>, <<"use alert, recovery, or test">>}}.
+
+monitor_preview_event(Kind, MonitorId) ->
+    case leveilleur_monitors:get_monitor(MonitorId) of
+        {ok, Monitor} ->
+            Status = case leveilleur_store:read(monitor_status, MonitorId) of
+                {ok, Current} -> Current;
+                {error, not_found} -> #monitor_status{monitor_id = MonitorId}
+            end,
+            {PreviewStatus, Reason} = case Kind of
+                alert ->
+                    {down, case Status#monitor_status.status of
+                        down -> Status#monitor_status.reason;
+                        warn -> Status#monitor_status.reason;
+                        _ -> <<"simulated outage for preview">>
+                    end};
+                recovery -> {up, <<"monitor recovered">>}
+            end,
+            CheckedAt = case Status#monitor_status.checked_at of
+                undefined -> erlang:system_time(millisecond);
+                Value -> Value
+            end,
+            {ok, #{
+                kind => Kind,
+                monitor_id => Monitor#monitor.id,
+                monitor_name => Monitor#monitor.name,
+                project_slug => Monitor#monitor.project_slug,
+                status => PreviewStatus,
+                reason => Reason,
+                latency_ms => Status#monitor_status.latency_ms,
+                checked_at => CheckedAt
+            }};
+        {error, not_found} -> {error, not_found}
+    end.
 
 list_alert_rules() -> leveilleur_store:all(alert_rule).
 

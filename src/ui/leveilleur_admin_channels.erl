@@ -3,9 +3,10 @@
 
 -include("leveilleur.hrl").
 
--export([channels/1]).
+-export([channels/1, notification_preview/1]).
 
 channels(Bindings) ->
+    Monitors = arizona_stream:to_list(?get(monitors, leveilleur_ui:stream([]))),
     ?html({'div', [{class, <<"admin-stack">>}], [
         {section, [{class, <<"panel">>}], [
             {h2, [], [<<"Alert channel editor">>]},
@@ -55,14 +56,78 @@ channels(Bindings) ->
                         {span, [{class, <<"type-badge">>}], [leveilleur_util:binary(Channel#alert_channel.medium)]}
                     ]},
                     {'div', [{class, <<"row-actions">>}], [
+                        {button, [{type, <<"button">>}, {class, <<"link-button">>}, {az_click, arizona_js:push_event(<<"preview_channel">>, #{<<"id">> => Channel#alert_channel.id})}], [<<"Preview">>]},
                         {button, [{type, <<"button">>}, {class, <<"link-button">>}, {az_click, arizona_js:push_event(<<"test_channel">>, #{<<"id">> => Channel#alert_channel.id})}], [<<"Send Test">>]},
                         {button, [{type, <<"button">>}, {class, <<"link-button">>}, {az_click, arizona_js:push_event(<<"edit_channel">>, #{<<"id">> => Channel#alert_channel.id})}], [<<"Edit">>]},
                         {button, [{type, <<"button">>}, {class, <<"link-button danger">>}, {az_click, arizona_js:push_event(<<"request_delete">>, #{<<"type">> => <<"channel">>, <<"id">> => Channel#alert_channel.id, <<"label">> => Channel#alert_channel.name})}], [<<"Delete">>]}
                     ]}
                 ]}
             end, ?get(channels))]}
+        ]},
+        {section, [{class, <<"panel">>}], [
+            {h2, [], [<<"Notification preview">>]},
+            {p, [{class, <<"muted">>}], [<<"Render the exact alert templates without sending a notification.">>]},
+            {form, [{id, <<"channel-preview-form">>}, {class, <<"form-grid">>}, {az_submit, arizona_js:push_event(<<"preview_channel">>)}], [
+                {'div', [{class, <<"field">>}], [
+                    {label, [{for, <<"preview-channel">>}], [<<"Channel">>]},
+                    {select, [{id, <<"preview-channel">>}, {name, <<"channel_id">>}], [
+                        ?each(fun(Channel) ->
+                            {option, [{value, Channel#alert_channel.id}, {selected, Channel#alert_channel.id =:= preview_text(channel_id, Bindings, <<>>)}], [Channel#alert_channel.name]}
+                        end, ?get(channels))
+                    ]}
+                ]},
+                {'div', [{class, <<"field">>}], [
+                    {label, [{for, <<"preview-monitor">>}], [<<"Monitor">>]},
+                    {select, [{id, <<"preview-monitor">>}, {name, <<"monitor_id">>}], [
+                        ?each(fun(Monitor) ->
+                            {option, [{value, maps:get(id, Monitor)}, {selected, maps:get(id, Monitor) =:= preview_text(monitor_id, Bindings, <<>>)}], [maps:get(name, Monitor)]}
+                        end, Monitors)
+                    ]}
+                ]},
+                ?stateless(leveilleur_admin_components, select_field, #{id => <<"preview-kind">>, name => <<"kind">>, label => <<"Event">>, values => [<<"alert">>, <<"recovery">>, <<"test">>], value => preview_text(kind, Bindings, <<"alert">>)}),
+                {'div', [{class, <<"form-actions">>}], [
+                    {button, [{type, <<"submit">>}, {class, <<"button secondary">>}], [<<"Render Preview">>]}
+                ]}
+            ]},
+            ?stateless(leveilleur_admin_channels, notification_preview, #{preview => ?get(preview, undefined)})
         ]}
     ]}).
+
+notification_preview(Bindings) ->
+    ?html(case ?get(preview, undefined) of
+        undefined -> <<>>;
+        Preview ->
+            {'div', [{class, <<"notification-preview">>}], [
+                {'div', [{class, <<"section-heading">>}], [
+                    {'div', [], [
+                        {h3, [], [maps:get(<<"channel_name">>, Preview)]},
+                        {p, [{class, <<"mono muted">>}], [case maps:get(<<"medium">>, Preview) of
+                            <<"email">> -> maps:get(<<"subject">>, Preview);
+                            _ -> maps:get(<<"title">>, Preview)
+                        end]}
+                    ]},
+                    {button, [{type, <<"button">>}, {class, <<"link-button">>}, {az_click, arizona_js:push_event(<<"close_preview">>)}], [<<"Close">>]}
+                ]},
+                case maps:get(<<"medium">>, Preview) of
+                    <<"email">> ->
+                        {'div', [], [
+                            {'div', [{class, <<"alert-preview-frame">>}], [?raw(maps:get(<<"html">>, Preview))]},
+                            {details, [], [
+                                {summary, [], [<<"Text version">>]},
+                                {pre, [{class, <<"notification-source">>}], [maps:get(<<"text">>, Preview)]}
+                            ]}
+                        ]};
+                    <<"ntfy">> ->
+                        {pre, [{class, <<"notification-source">>}], [maps:get(<<"markdown">>, Preview)]};
+                    <<"webhook">> ->
+                        {pre, [{class, <<"notification-source">>}], [maps:get(<<"json">>, Preview)]}
+                end,
+                {p, [{class, <<"muted">>}], [<<"Preview only. No notification was sent.">>]}
+            ]}
+    end).
+
+preview_text(Key, Bindings, Default) ->
+    leveilleur_ui_form:text(Key, ?get(preview_form, #{}), Default).
 
 form_text(Key, Bindings, Default) ->
     leveilleur_ui_form:text(Key, ?get(form, #{}), Default).
