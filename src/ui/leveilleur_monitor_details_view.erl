@@ -48,7 +48,7 @@ render(Bindings) ->
                 {main, [{class, <<"main-container">>}], [
                     {'div', [{class, <<"empty-state">>}], [
                         {h1, [], [<<"Monitor not found">>]},
-                        {a, [{class, <<"button secondary">>}, {href, <<"/">>}], [<<"Back to wallboard">>]}
+                        {a, [{class, <<"button secondary">>}, {href, <<"/">>}, {az_navigate, true}], [<<"Back to wallboard">>]}
                     ]}
                 ]};
             {ok, Details} -> ?stateless(leveilleur_monitor_details_view, details_content, #{details => Details, admin => ?get(admin), days => ?get(days), trend => ?get(trend)})
@@ -83,7 +83,7 @@ details_content(Bindings) ->
                     false -> <<>>
                 end,
                 case Admin of
-                    true -> {a, [{class, <<"button primary">>}, {href, <<"/admin/monitors/", (maps:get(id, Details))/binary, "/edit">>}], [<<"Edit Monitor">>]};
+                    true -> {a, [{class, <<"button primary">>}, {href, <<"/admin/monitors/", (maps:get(id, Details))/binary, "/edit">>}, {az_navigate, true}], [<<"Edit Monitor">>]};
                     false -> <<>>
                 end
             ]}
@@ -91,7 +91,7 @@ details_content(Bindings) ->
         {section, [{class, <<"panel detail-header">>}], [
             {'div', [{class, <<"mono muted break-all">>}], [maps:get(target, Details)]},
             {p, [], [
-                {a, [{href, <<"/status/", (maps:get(project, Details))/binary>>}, {class, <<"link-button">>}], [maps:get(project, Details)]},
+                {a, [{href, <<"/status/", (maps:get(project, Details))/binary>>}, {class, <<"link-button">>}, {az_navigate, true}], [maps:get(project, Details)]},
                 {span, [{class, <<"mono muted">>}], [
                     <<"  /  ">>, integer_to_binary(maps:get(interval_ms, Details)), <<"ms interval  /  ">>,
                     integer_to_binary(maps:get(timeout_ms, Details)), <<"ms timeout">>

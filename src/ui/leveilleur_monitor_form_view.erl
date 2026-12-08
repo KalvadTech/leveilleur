@@ -43,7 +43,7 @@ render(Bindings) ->
                     {p, [{class, <<"eyebrow">>}], [<<"MONITOR SETUP">>]},
                     {h1, [], [case Editing of true -> <<"Edit Monitor">>; false -> <<"New Monitor">> end]}
                 ]},
-                {a, [{class, <<"button secondary">>}, {href, back_path(?get(monitor_id))}], [<<"Back">>]}
+                {a, [{class, <<"button secondary">>}, {href, back_path(?get(monitor_id))}, {az_navigate, true}], [<<"Back">>]}
             ]},
             ?stateless(leveilleur_monitor_form, render, #{
                 projects => ?get(projects),

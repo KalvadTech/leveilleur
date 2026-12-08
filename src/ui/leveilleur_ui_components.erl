@@ -18,7 +18,7 @@ topbar(Bindings) ->
     ?html({header, [{class, <<"topbar">>}], [
         {'div', [{class, <<"topbar-inner">>}], [
             {'div', [{class, <<"topbar-left">>}], [
-                {a, [{href, <<"/">>}, {class, <<"brand">>}], [
+                {a, [{href, <<"/">>}, {class, <<"brand">>}, {az_navigate, true}], [
                     {span, [{class, <<"brand-dot up">>}], []},
                     {span, [], [<<"Le Veilleur">>]}
                 ]},
@@ -31,9 +31,9 @@ topbar(Bindings) ->
                 ]}
             ]},
             {nav, [{class, <<"topnav">>}], [
-                {a, [{href, <<"/">>}], [<<"Wallboard">>]},
+                {a, [{href, <<"/">>}, {az_navigate, true}], [<<"Wallboard">>]},
                 case ?get(admin, false) of
-                    true -> {a, [{href, <<"/admin">>}, {class, ?get(nav_class, <<>>)}], [<<"Admin">>]};
+                    true -> {a, [{href, <<"/admin/monitors">>}, {class, ?get(nav_class, <<>>)}, {az_navigate, true}], [<<"Admin">>]};
                     false -> <<>>
                 end
             ]},
@@ -62,7 +62,7 @@ monitor_card(Bindings) ->
         {'data-status', leveilleur_util:binary(Status)},
         {'data-project', ?get(project)},
         {'data-search', string:lowercase(iolist_to_binary([?get(name), <<" ">>, ?get(host)]))},
-        {href, <<"/monitors/", (?get(id))/binary>>}
+        {href, <<"/monitors/", (?get(id))/binary>>}, {az_navigate, true}
     ], [
         {'div', [{class, <<"card-line card-title">>}], [
             {span, [{class, <<"truncate">>}], [?get(name)]},
@@ -84,7 +84,7 @@ status_row(Bindings) ->
     ?html({a, [
         {class, <<"status-row">>},
         {'data-monitor-id', ?get(id)},
-        {href, <<"/monitors/", (?get(id))/binary>>}
+        {href, <<"/monitors/", (?get(id))/binary>>}, {az_navigate, true}
     ], [
         {'div', [{class, <<"status-row-name">>}], [
             {span, [{class, <<"status-dot ", (leveilleur_util:binary(Status))/binary>>}], []},
@@ -115,7 +115,7 @@ uptime_card(Bindings) ->
             ]}
         ]},
         ?stateless(leveilleur_ui, ticks, #{ticks => ?get(history)}),
-        {a, [{class, <<"link-button">>}, {href, <<"/monitors/", (?get(id))/binary>>}], [<<"Details">>]}
+        {a, [{class, <<"link-button">>}, {href, <<"/monitors/", (?get(id))/binary>>}, {az_navigate, true}], [<<"Details">>]}
     ]}).
 
 ticks(Bindings) ->

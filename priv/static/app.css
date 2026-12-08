@@ -123,6 +123,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 }
 .user-menu { gap: 10px; }
 .main-container { max-width: 1440px; margin: 0 auto; padding: 24px 24px 48px; }
+[data-page="wallboard"] .topbar-inner, [data-page="wallboard"] .main-container { width: 100%; max-width: none; }
 .filter-bar, .status-controls, .admin-heading, .panel-heading, .form-actions, .status-banner, .uptime-heading {
   display: flex;
   align-items: center;

@@ -69,7 +69,7 @@ render(Bindings) ->
                 true -> {'div', [{class, <<"empty-state">>}], [
                     {h2, [], [<<"No monitors yet">>]},
                     case ?get(admin) of
-                        true -> {a, [{class, <<"button primary">>}, {href, <<"/admin/monitors/new">>}], [<<"Create your first monitor">>]};
+                        true -> {a, [{class, <<"button primary">>}, {href, <<"/admin/monitors/new">>}, {az_navigate, true}], [<<"Create your first monitor">>]};
                         false -> {p, [{class, <<"muted">>}], [<<"Ask an administrator to add one.">>]}
                     end
                 ]};

@@ -13,9 +13,9 @@ monitors(Bindings) ->
                 {span, [{class, <<"mono muted">>}], [maps:get(host, Monitor)]}
             ]},
             {'div', [{class, <<"row-actions">>}], [
-                {a, [{href, <<"/monitors/", (maps:get(id, Monitor))/binary>>}, {class, <<"link-button">>}], [<<"Status">>]},
+                {a, [{href, <<"/monitors/", (maps:get(id, Monitor))/binary>>}, {class, <<"link-button">>}, {az_navigate, true}], [<<"Status">>]},
                 {button, [{type, <<"button">>}, {class, <<"link-button">>}, {az_click, arizona_js:push_event(<<"toggle_monitor">>, #{<<"id">> => maps:get(id, Monitor)})}], [pause_label(maps:get(enabled, Monitor))]},
-                {a, [{class, <<"link-button">>}, {href, <<"/admin/monitors/", (maps:get(id, Monitor))/binary, "/edit">>}], [<<"Edit">>]},
+                {a, [{class, <<"link-button">>}, {href, <<"/admin/monitors/", (maps:get(id, Monitor))/binary, "/edit">>}, {az_navigate, true}], [<<"Edit">>]},
                 {button, [{type, <<"button">>}, {class, <<"link-button danger">>}, {az_click, arizona_js:push_event(<<"request_delete">>, #{<<"type">> => <<"monitor">>, <<"id">> => maps:get(id, Monitor), <<"label">> => maps:get(name, Monitor)})}], [<<"Delete">>]}
             ]}
         ]}
@@ -24,7 +24,7 @@ monitors(Bindings) ->
         {section, [{class, <<"panel">>}], [
             {'div', [{class, <<"panel-heading">>}], [
                 {h2, [], [<<"Monitors">>]},
-                {a, [{class, <<"button primary">>}, {href, <<"/admin/monitors/new">>}], [<<"New monitor">>]}
+                {a, [{class, <<"button primary">>}, {href, <<"/admin/monitors/new">>}, {az_navigate, true}], [<<"New monitor">>]}
             ]},
             {'div', [{class, <<"admin-list">>}], [Rows]}
         ]}

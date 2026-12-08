@@ -34,7 +34,7 @@ projects(Bindings) ->
                         end
                     ]},
                     {'div', [{class, <<"row-actions">>}], [
-                        {a, [{href, <<"/status/", (Project#project.slug)/binary>>}, {class, <<"link-button">>}], [<<"Open">>]},
+                        {a, [{href, <<"/status/", (Project#project.slug)/binary>>}, {class, <<"link-button">>}, {az_navigate, true}], [<<"Open">>]},
                         {button, [{type, <<"button">>}, {class, <<"link-button">>}, {az_click, arizona_js:push_event(<<"edit_project">>, #{<<"id">> => Project#project.slug})}], [<<"Edit">>]},
                         {button, [{type, <<"button">>}, {class, <<"link-button danger">>}, {az_click, arizona_js:push_event(<<"request_delete">>, #{<<"type">> => <<"project">>, <<"id">> => Project#project.slug, <<"label">> => Project#project.name})}], [<<"Delete">>]}
                     ]}

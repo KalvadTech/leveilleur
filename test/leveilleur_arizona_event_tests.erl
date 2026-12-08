@@ -29,7 +29,9 @@ shared_templates_test_() ->
         {"dark layout", fun dark_layout/0},
         {"logout form", fun logout_form/0},
         {"feedback templates", fun feedback_templates/0},
-        {"health counts", fun health_counts/0}
+        {"health counts", fun health_counts/0},
+        {"wallboard uses full width", fun wallboard_full_width/0},
+        {"internal links use SPA navigation", fun spa_links/0}
     ].
 
 wallboard_search() ->
@@ -182,6 +184,42 @@ health_counts() ->
         #{status => pending}
     ]),
     ?assertEqual(#{down => 1, warn => 1, up => 1, paused => 1, pending => 1}, Counts).
+
+wallboard_full_width() ->
+    {ok, Css} = file:read_file(filename:join(["priv", "static", "app.css"])),
+    ?assertNotEqual(
+        nomatch,
+        binary:match(
+            Css,
+            <<"[data-page=\"wallboard\"] .topbar-inner, [data-page=\"wallboard\"] .main-container { width: 100%; max-width: none; }">>
+        )
+    ),
+    ?assertNotEqual(nomatch, binary:match(Css, <<".main-container { max-width: 1440px;">>)).
+
+spa_links() ->
+    Topbar = render(leveilleur_ui_components, topbar, #{
+        counts => #{down => 0, warn => 0, up => 1},
+        authenticated => true,
+        admin => true,
+        csrf => <<"csrf-token">>,
+        user_name => <<"Admin">>,
+        avatar => <<"A">>
+    }),
+    assert_contains(Topbar, [<<"az-navigate">>, <<"href=\"/admin/monitors\"">>]),
+    Item = #{
+        id => <<"monitor-1">>,
+        name => <<"API">>,
+        type => http,
+        project => <<"default">>,
+        host => <<"api.example.com">>,
+        status => up,
+        enabled => true,
+        metric => <<"10ms">>
+    },
+    Card = render(leveilleur_ui_components, monitor_card, Item),
+    assert_contains(Card, [<<"az-navigate">>, <<"href=\"/monitors/monitor-1\"">>]),
+    Admin = render(leveilleur_admin_monitors, monitors, #{monitors => leveilleur_ui:stream([Item])}),
+    assert_contains(Admin, [<<"az-navigate">>, <<"Status">>, <<"Edit">>, <<"New monitor">>]).
 
 feedback_templates() ->
     Confirm = render(leveilleur_admin_components, confirm_delete, #{
