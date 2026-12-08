@@ -13,9 +13,7 @@ Le Veilleur is a self-hosted uptime monitor written in pure Erlang/OTP. It runs 
 - Mnesia for configuration and 24h of results, Parquet for older results.
 - Email, ntfy, and webhook alerts with thresholds, recovery, and repeat rules.
 - Alert, recovery, and test previews with rendered email HTML, ntfy Markdown, and webhook JSON.
-- Recurring maintenance windows with monitor/project scope and IANA timezones.
 - Project health and uptime SVG badges.
-- Global and project announcements with a public seven-day incident timeline.
 - Sentry error reporting with sanitized events.
 - Small non-root Docker image with a health check.
 
@@ -41,6 +39,22 @@ docker logs leveilleur
 Register the first local administrator with a username and password. OIDC is optional and can be configured later in **Admin > Settings**.
 
 The first user is an admin. Later users start read-only and can be promoted by an admin.
+
+## Run locally
+
+Use Erlang/OTP 29 or newer, rebar3, and a C build toolchain. No `/data` directory is needed:
+
+```bash
+DATA_DIR="$PWD/_data" rebar3 shell
+```
+
+Open `http://localhost:8080/welcome`. The bootstrap token is printed in the shell. Configuration and history are stored in `./_data`, which is ignored by Git. Stop the application with `q().`.
+
+To use another port:
+
+```bash
+PORT=9090 DATA_DIR="$PWD/_data" rebar3 shell
+```
 
 ## Environment
 
@@ -136,8 +150,6 @@ Keep the previous image tag and backup until health checks and monitor checks pa
 - `/admin/monitors/:id/edit`: edit a monitor.
 - `/admin/projects`: project administration.
 - `/admin/alert-channels`: alert channels.
-- `/admin/maintenance`: maintenance windows.
-- `/admin/announcements`: global and project announcements.
 - `/admin/settings`: OIDC, local users, API keys, Sentry, and other settings.
 - `/badges/projects/:slug.svg`: project health badge. Add `?metric=uptime` for 24h uptime.
 - `/badges/monitors/:id.svg`: monitor health badge. Add `?metric=uptime` for 24h uptime.
@@ -256,15 +268,9 @@ Open **Admin > Alert Channels > Notification preview** to render an alert, recov
 
 The REST endpoint is `POST /api/v1/alert-channels/:id/preview` with `kind` set to `alert`, `recovery`, or `test`, and an optional `monitor_id` for test events.
 
-## Maintenance windows
-
-Maintenance windows keep checks and history running but suppress notifications. They support monitor or project scope, weekdays, overnight time ranges, and IANA timezones such as `Europe/Paris`. Manage them in **Admin > Maintenance** or through `/api/v1/maintenance-windows`.
-
-## Badges and announcements
+## Badges
 
 Public projects serve health and 24h uptime badges without authentication. Private projects and monitors hidden from the status page require a session or read-scoped API key. Badge responses use SVG and can be embedded in other dashboards or README files.
-
-Manage announcements in **Admin > Announcements** or `/api/v1/announcements`. Announcements support global or project scope, `info`, `warn`, and `down` severity, UTC start times, and optional end times. The project status page shows active notices and a seven-day timeline of ended notices and monitor downtime.
 
 ## Storage
 
@@ -277,6 +283,10 @@ $DATA_DIR/history/date=YYYY-MM-DD/
 ```
 
 Files are synced and renamed before Mnesia rows are deleted. History views and summary APIs read both Mnesia and Parquet. Duplicate results are removed by monitor ID and timestamp.
+
+## UI error reporting
+
+HTML 500 responses show a branded error page with an error ID for matching server logs. JSON API errors are unchanged. Arizona mount failures, LiveView crashes, lost connections, and browser errors show a visible alert with reload and dismiss actions.
 
 ## Logging and Sentry
 
