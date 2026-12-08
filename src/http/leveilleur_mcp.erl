@@ -78,10 +78,7 @@ read_resource(_Uri, State) ->
 
 do_call(get_status_summary, _Args) -> {ok, leveilleur_service:status_summary()};
 do_call(get_monitor_history, Args) ->
-    Id = required(monitor_id, Args),
-    Limit = min(1000, max(1, leveilleur_util:integer(maps:get(<<"limit">>, Args, 100), 100))),
-    Since = max(0, leveilleur_util:integer(maps:get(<<"since_ms">>, Args, 0), 0)),
-    history_with_trends(leveilleur_service:history(Id, Limit, Since));
+    monitor_history(Args);
 do_call(trigger_probe, Args) -> leveilleur_service:check_now(required(monitor_id, Args));
 do_call(test_alert_channel, Args) ->
     case leveilleur_service:test_alert_channel(required(channel_id, Args)) of
@@ -131,6 +128,17 @@ deleted({error, Reason}) -> {error, Reason}.
 
 required(Key, Args) -> maps:get(atom_to_binary(Key), Args).
 
+monitor_history(Args) ->
+    monitor_history_days(maps:get(<<"days">>, Args, undefined), required(monitor_id, Args), Args).
+
+monitor_history_days(undefined, Id, Args) ->
+    Limit = min(1000, max(1, leveilleur_util:integer(maps:get(<<"limit">>, Args, 100), 100))),
+    Since = max(0, leveilleur_util:integer(maps:get(<<"since_ms">>, Args, 0), 0)),
+    history_with_trends(leveilleur_service:history(Id, Limit, Since));
+monitor_history_days(DaysInput, Id, _Args) ->
+    Days = min(30, max(1, leveilleur_util:integer(DaysInput, 1))),
+    {ok, leveilleur_service:history_summary(Id, Days)}.
+
 history_with_trends({ok, Results}) ->
     Latencies = [maps:get(<<"latency_ms">>, Result) || Result <- Results],
     Stats = case Latencies of
@@ -150,6 +158,7 @@ property_type(alert_rules) -> <<"array">>;
 property_type(weekdays) -> <<"array">>;
 property_type(start_minute) -> <<"integer">>;
 property_type(end_minute) -> <<"integer">>;
+property_type(days) -> <<"integer">>;
 property_type(_) -> <<"string">>.
 
 reply(Data, State) ->

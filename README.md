@@ -7,6 +7,7 @@ Le Veilleur is a self-hosted uptime monitor written in pure Erlang/OTP. It runs 
 - HTTP, TLS certificate, and remote Le Veilleur monitors.
 - Live wallboard with status counts, filters, and WebSocket updates.
 - Monitor details with 24h availability, latency stats, and check history.
+- Seven and 30-day history with daily availability, latency, and downtime periods.
 - Local username/password authentication, optional OIDC with PKCE, and role management.
 - REST API and MCP on the same Cowboy listener.
 - Mnesia for configuration and 24h of results, Parquet for older results.
@@ -157,6 +158,8 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
   http://localhost:8080/api/v1/monitors/MONITOR_ID/check
 ```
 
+Get long-term history with `GET /api/v1/monitors/MONITOR_ID/history?days=7`. Use `1`, `7`, or `30` days. The response includes checks, uptime, latency stats, daily availability, and downtime periods. Without `days`, the endpoint keeps its recent-result behavior. MCP `get_monitor_history` accepts the same optional `days` parameter.
+
 MCP requires a write-scoped credential. Read-only keys can use REST read endpoints. MCP cannot access OIDC settings, bootstrap tokens, API keys, SMTP defaults, retention settings, or Sentry settings.
 
 ## Maintenance windows
@@ -173,7 +176,7 @@ Recent results stay in Mnesia for 24 hours by default. A background process writ
 $DATA_DIR/history/date=YYYY-MM-DD/
 ```
 
-Files are synced and renamed before Mnesia rows are deleted.
+Files are synced and renamed before Mnesia rows are deleted. History views and summary APIs read both Mnesia and Parquet. Duplicate results are removed by monitor ID and timestamp.
 
 ## Logging and Sentry
 

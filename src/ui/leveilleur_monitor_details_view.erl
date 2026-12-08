@@ -3,7 +3,7 @@
 
 -include("leveilleur.hrl").
 
--export([mount/1, render/1, handle_event/3, handle_info/2, unmount/1, details_content/1]).
+-export([mount/1, render/1, handle_event/3, handle_info/2, unmount/1, details_content/1, trend_panel/1]).
 
 mount(Bindings) ->
     _ = case ?connected of
@@ -19,7 +19,9 @@ mount(Bindings) ->
         id => maps:get(id, Bindings),
         monitor_id => Id,
         details => leveilleur_ui:details(Id),
-        counts => leveilleur_ui:counts()
+        counts => leveilleur_ui:counts(),
+        days => 1,
+        trend => leveilleur_history_stats:summary(Id, 1)
     }),
     {State, #{}}.
 
@@ -49,7 +51,7 @@ render(Bindings) ->
                         {a, [{class, <<"button secondary">>}, {href, <<"/">>}], [<<"Back to wallboard">>]}
                     ]}
                 ]};
-            {ok, Details} -> ?stateless(leveilleur_monitor_details_view, details_content, #{details => Details, admin => ?get(admin)})
+            {ok, Details} -> ?stateless(leveilleur_monitor_details_view, details_content, #{details => Details, admin => ?get(admin), days => ?get(days), trend => ?get(trend)})
         end
     ]}).
 
@@ -109,6 +111,15 @@ details_content(Bindings) ->
                 sla_card(<<"p95 latency">>, latency_value(p95_ms, Latency))
             ]}
         ]},
+        {section, [{class, <<"status-controls">>}], [
+            {h2, [], [<<"History">>]},
+            {'div', [{class, <<"segmented">>}], [
+                range_button(<<"24h">>, 1, ?get(days)),
+                range_button(<<"7d">>, 7, ?get(days)),
+                range_button(<<"30d">>, 30, ?get(days))
+            ]}
+        ]},
+        ?stateless(leveilleur_monitor_details_view, trend_panel, #{trend => ?get(trend), days => ?get(days)}),
         {section, [{class, <<"panel">>}], [
             {h2, [], [<<"Recent history (30 checks)">>]},
             ?stateless(leveilleur_ui, ticks, #{ticks => maps:get(history, Details)})
@@ -128,6 +139,13 @@ details_content(Bindings) ->
         ]}
     ]}).
 
+handle_event(<<"history_range">>, #{<<"value">> := Value}, Bindings) ->
+    Days = case leveilleur_util:integer(Value, 1) of
+        7 -> 7;
+        30 -> 30;
+        _ -> 1
+    end,
+    {Bindings#{days => Days, trend => leveilleur_history_stats:summary(maps:get(monitor_id, Bindings), Days)}, #{}, []};
 handle_event(Event, Payload, Bindings) ->
     case leveilleur_ui:authorization(Bindings) of
         admin -> authorized_event(Event, Payload, Bindings);
@@ -158,10 +176,64 @@ unmount(_Bindings) -> ok.
 
 refresh(Bindings0) ->
     Bindings = leveilleur_ui:refresh_auth(Bindings0),
+    Days = maps:get(days, Bindings, 1),
     Bindings#{
         details => leveilleur_ui:details(maps:get(monitor_id, Bindings)),
-        counts => leveilleur_ui:counts()
+        counts => leveilleur_ui:counts(),
+        trend => leveilleur_history_stats:summary(maps:get(monitor_id, Bindings), Days)
     }.
+
+range_button(Label, Days, Current) ->
+    {button, [{type, <<"button">>}, {class, case Days =:= Current of true -> <<"active">>; false -> <<>> end}, {az_click, arizona_js:push_event(<<"history_range">>, #{<<"value">> => integer_to_binary(Days)})}], [Label]}.
+
+trend_panel(Bindings) ->
+    Trend = ?get(trend),
+    Series = maps:get(series, Trend),
+    Downtime = maps:get(downtime, Trend),
+    ?html({section, [{class, <<"panel">>}], [
+        {'div', [{class, <<"section-heading">>}], [
+            {h2, [], [<<"Daily availability">>]},
+            {span, [{class, <<"muted">>}], [integer_to_binary(?get(days)), <<" days">>]}
+        ]},
+        {'div', [{class, <<"trend-chart">>}], [?each(fun trend_day/1, Series)]},
+        case Downtime of
+            [] -> {p, [{class, <<"muted">>}], [<<"No downtime in this period.">>]};
+            _ ->
+                {'div', [{class, <<"downtime-list">>}], [
+                    {h3, [], [<<"Downtime">>]},
+                    ?each(fun downtime_row/1, Downtime)
+                ]}
+        end
+    ]}).
+
+trend_day(#{date := Date, uptime := Uptime, avg_ms := Average, status := Status, checks := Checks}) ->
+    Title = [Date, <<" / ">>, integer_to_binary(Checks), <<" checks / ">>, uptime_text(Uptime), <<" uptime / avg ">>, latency_text(Average)],
+    Height = case Uptime of
+        null -> 4;
+        _ -> max(4, round(Uptime))
+    end,
+    {'div', [{class, <<"trend-day">>}], [
+        {span, [{class, <<"trend-value mono">>}], [uptime_text(Uptime)]},
+        {span, [{class, <<"trend-bar ", (leveilleur_util:binary(Status))/binary>>}, {style, <<"height:", (integer_to_binary(Height))/binary, "%">>}, {title, Title}], []},
+        {span, [{class, <<"trend-date mono">>}], [binary:part(Date, 5, 5)]}
+    ]}.
+
+downtime_row(Period) ->
+    {'div', [{class, <<"downtime-row">>}], [
+        {span, [{class, <<"mono muted">>}], [leveilleur_util:iso8601(maps:get(start, Period)), <<" to ">>, leveilleur_util:iso8601(maps:get(end_time, Period))]},
+        {span, [{class, <<"mono">>}], [duration_label(maps:get(duration_ms, Period))]},
+        {span, [{class, <<"truncate">>}], [maps:get(reason, Period, <<>>)]}
+    ]}.
+
+uptime_text(null) -> <<"No data">>;
+uptime_text(Value) -> [leveilleur_util:binary(Value), <<"%">>].
+
+latency_text(null) -> <<"No data">>;
+latency_text(Value) -> [integer_to_binary(Value), <<"ms">>].
+
+duration_label(Milliseconds) when Milliseconds >= 3600000 -> [integer_to_binary(Milliseconds div 3600000), <<"h">>];
+duration_label(Milliseconds) when Milliseconds >= 60000 -> [integer_to_binary(Milliseconds div 60000), <<"m">>];
+duration_label(Milliseconds) -> [integer_to_binary(Milliseconds div 1000), <<"s">>].
 
 sla_card(Label, Value) ->
     {'div', [{class, <<"sla-card">>}], [

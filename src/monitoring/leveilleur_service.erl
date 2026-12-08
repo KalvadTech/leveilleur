@@ -17,6 +17,7 @@
     check_now/1,
     test_probe/1,
     history/3,
+    history_summary/2,
     monitor_details/1,
     list_alert_channels/0,
     get_alert_channel/1,
@@ -78,6 +79,8 @@ check_now(A1) -> leveilleur_monitors:check_now(A1).
 test_probe(A1) -> leveilleur_monitors:test_probe(A1).
 
 history(A1, A2, A3) -> leveilleur_monitors:history(A1, A2, A3).
+
+history_summary(A1, A2) -> leveilleur_history_stats:summary(A1, A2).
 
 monitor_details(A1) -> leveilleur_monitors:monitor_details(A1).
 

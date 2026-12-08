@@ -60,9 +60,18 @@ route([<<"monitors">>, Id], Method, Input, _Req) ->
     end;
 route([<<"monitors">>, Id, <<"history">>], <<"GET">>, _Input, Req) ->
     Params = cowboy_req:parse_qs(Req),
-    Limit = min(1000, max(1, leveilleur_util:integer(proplists:get_value(<<"limit">>, Params, <<"100">>), 100))),
-    Since = max(0, leveilleur_util:integer(proplists:get_value(<<"since_ms">>, Params, <<"0">>), 0)),
-    service(leveilleur_service:history(Id, Limit, Since), fun(V) -> V end, 200);
+    case proplists:get_value(<<"days">>, Params, undefined) of
+        undefined ->
+            Limit = min(1000, max(1, leveilleur_util:integer(proplists:get_value(<<"limit">>, Params, <<"100">>), 100))),
+            Since = max(0, leveilleur_util:integer(proplists:get_value(<<"since_ms">>, Params, <<"0">>), 0)),
+            service(leveilleur_service:history(Id, Limit, Since), fun(V) -> V end, 200);
+        DaysInput ->
+            Days = min(30, max(1, leveilleur_util:integer(DaysInput, 1))),
+            case leveilleur_service:get_monitor(Id) of
+                {ok, _} -> data(leveilleur_service:history_summary(Id, Days));
+                {error, not_found} -> {error, not_found}
+            end
+    end;
 route([<<"monitors">>, Id, <<"check">>], <<"POST">>, _Input, _Req) ->
     service(leveilleur_service:check_now(Id), fun(V) -> V end, 200);
 route([<<"monitors">>, Id, <<"pause">>], <<"POST">>, _Input, _Req) ->
