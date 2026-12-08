@@ -13,6 +13,8 @@ Le Veilleur is a self-hosted uptime monitor written in pure Erlang/OTP. It runs 
 - Mnesia for configuration and 24h of results, Parquet for older results.
 - Email, ntfy, and webhook alerts with thresholds, recovery, and repeat rules.
 - Recurring maintenance windows with monitor/project scope and IANA timezones.
+- Project health and uptime SVG badges.
+- Global and project announcements with a public seven-day incident timeline.
 - Sentry error reporting with sanitized events.
 - Small non-root Docker image with a health check.
 
@@ -78,7 +80,10 @@ An admin key can also include the `admin` scope. API keys are shown once. Only h
 - `/admin/projects`: project administration.
 - `/admin/alert-channels`: alert channels.
 - `/admin/maintenance`: maintenance windows.
+- `/admin/announcements`: global and project announcements.
 - `/admin/settings`: OIDC, local users, API keys, Sentry, and other settings.
+- `/badges/projects/:slug.svg`: project health badge. Add `?metric=uptime` for 24h uptime.
+- `/badges/monitors/:id.svg`: monitor health badge. Add `?metric=uptime` for 24h uptime.
 - `/api/v1/*`: REST API.
 - `/mcp`: MCP endpoint.
 - `/healthz`: unauthenticated health check.
@@ -191,6 +196,12 @@ MCP requires a write-scoped credential. Read-only keys can use REST read endpoin
 ## Maintenance windows
 
 Maintenance windows keep checks and history running but suppress notifications. They support monitor or project scope, weekdays, overnight time ranges, and IANA timezones such as `Europe/Paris`. Manage them in **Admin > Maintenance** or through `/api/v1/maintenance-windows`.
+
+## Badges and announcements
+
+Public projects serve health and 24h uptime badges without authentication. Private projects and monitors hidden from the status page require a session or read-scoped API key. Badge responses use SVG and can be embedded in other dashboards or README files.
+
+Manage announcements in **Admin > Announcements** or `/api/v1/announcements`. Announcements support global or project scope, `info`, `warn`, and `down` severity, UTC start times, and optional end times. The project status page shows active notices and a seven-day timeline of ended notices and monitor downtime.
 
 ## Storage
 

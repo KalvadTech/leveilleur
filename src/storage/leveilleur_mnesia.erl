@@ -13,6 +13,7 @@
     {alert_rule, set, record_info(fields, alert_rule)},
     {alert_state, set, record_info(fields, alert_state)},
     {maintenance_window, set, record_info(fields, maintenance_window)},
+    {announcement, set, record_info(fields, announcement)},
     {api_key, set, record_info(fields, api_key)},
     {user, set, record_info(fields, user)},
     {local_user, set, record_info(fields, local_user)},

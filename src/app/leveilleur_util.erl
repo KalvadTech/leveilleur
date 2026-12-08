@@ -109,9 +109,13 @@ iso8601(Milliseconds) ->
 status_atom(<<"up">>) -> up;
 status_atom(<<"warn">>) -> warn;
 status_atom(<<"down">>) -> down;
+status_atom(<<"pending">>) -> pending;
+status_atom(<<"paused">>) -> paused;
 status_atom(up) -> up;
 status_atom(warn) -> warn;
-status_atom(down) -> down.
+status_atom(down) -> down;
+status_atom(pending) -> pending;
+status_atom(paused) -> paused.
 
 scope_atoms(Scopes) when is_list(Scopes) ->
     lists:usort([scope_atom(S) || S <- Scopes, scope_atom(S) =/= undefined]);

@@ -28,6 +28,8 @@ mount(Bindings) ->
         monitors => leveilleur_ui:stream(Items),
         counts => leveilleur_ui:counts(),
         mode => Mode,
+        announcements => leveilleur_service:active_announcements(Slug, erlang:system_time(millisecond)),
+        incidents => leveilleur_service:incident_history(Slug, 7),
         updated_at => leveilleur_util:iso8601(erlang:system_time(millisecond))
     }),
     {State, #{}}.
@@ -56,7 +58,7 @@ render(Bindings) ->
                         {h1, [], [<<"Project not found">>]}
                     ]}
                 ]};
-            {ok, _} -> ?stateless(leveilleur_status_view, status_content, #{project => ?get(project), monitors => ?get(monitors), mode => ?get(mode), updated_at => ?get(updated_at)})
+            {ok, _} -> ?stateless(leveilleur_status_view, status_content, #{project => ?get(project), monitors => ?get(monitors), mode => ?get(mode), announcements => ?get(announcements), incidents => ?get(incidents), updated_at => ?get(updated_at)})
         end
     ]}).
 
@@ -83,6 +85,7 @@ status_content(Bindings) ->
             ]},
             {'div', [{class, <<"mono muted">>}], [<<"Live / ">>, ?get(updated_at)]}
         ]},
+        active_announcements(?get(announcements)),
         case Items of
             [] -> {'div', [{class, <<"empty-state">>}], [<<"No public monitors in this project.">>]};
             _ ->
@@ -93,8 +96,63 @@ status_content(Bindings) ->
                         uptime_bars -> ?each(fun(Item, Key) -> {'div', [{class, <<"stream-item">>}, {az_key, Key}], [?stateless(leveilleur_ui, uptime_card, Item)]} end, ?get(monitors))
                     end
                 ]}
-        end
+        end,
+        {section, [{class, <<"panel">>}], [
+            {'div', [{class, <<"section-heading">>}], [
+                {h2, [], [<<"Incident history">>]},
+                {span, [{class, <<"muted">>}], [<<"Last 7 days">>]}
+            ]},
+            case ?get(incidents) of
+                [] -> {p, [{class, <<"muted">>}], [<<"No incidents in the last 7 days.">>]};
+                Incidents -> {'div', [{class, <<"incident-list">>}], [?each(fun incident_row/1, Incidents)]}
+            end
+        ]}
     ]}).
+
+active_announcements(Announcements) ->
+    ?html(case Announcements of
+        [] -> <<>>;
+        _ ->
+            {section, [{class, <<"panel announcement-panel">>}], [
+                {h2, [], [<<"Current announcements">>]},
+                {'div', [{class, <<"incident-list">>}], [?each(fun announcement_card/1, Announcements)]}
+            ]}
+    end).
+
+announcement_card(Announcement) ->
+    Severity = maps:get(<<"severity">>, Announcement),
+    {'div', [{class, <<"incident-row ", (severity_class(Severity))/binary>>}], [
+        {span, [{class, <<"status-label ", (severity_class(Severity))/binary>>}], [Severity]},
+        {'div', [{class, <<"incident-content">>}], [
+            {strong, [], [maps:get(<<"title">>, Announcement)]},
+            {p, [], [maps:get(<<"body">>, Announcement)]}
+        ]},
+        {span, [{class, <<"mono muted">>}], [incident_time(Announcement)]}
+    ]}.
+
+incident_row(Incident) ->
+    Severity = maps:get(<<"severity">>, Incident),
+    {'div', [{class, <<"incident-row ", (severity_class(Severity))/binary>>}], [
+        {span, [{class, <<"status-label ", (severity_class(Severity))/binary>>}], [Severity]},
+        {'div', [{class, <<"incident-content">>}], [
+            {strong, [], [maps:get(<<"title">>, Incident)]},
+            {p, [], [maps:get(<<"body">>, Incident)]}
+        ]},
+        {span, [{class, <<"mono muted">>}], [incident_time(Incident)]}
+    ]}.
+
+incident_time(Incident) ->
+    StartsAt = maps:get(<<"starts_at">>, Incident),
+    EndsAt = maps:get(<<"ends_at">>, Incident),
+    EndText = case EndsAt of
+        null -> <<"ongoing">>;
+        _ -> leveilleur_util:iso8601(EndsAt)
+    end,
+    [leveilleur_util:iso8601(StartsAt), <<" / ">>, EndText].
+
+severity_class(<<"down">>) -> <<"down">>;
+severity_class(<<"warn">>) -> <<"warn">>;
+severity_class(_) -> <<"pending">>.
 
 handle_event(<<"mode">>, #{<<"value">> := Value}, Bindings) ->
     Mode = case Value of
@@ -117,10 +175,13 @@ refresh(Bindings0) ->
     Bindings = leveilleur_ui:refresh_auth(Bindings0),
     Items = leveilleur_ui:items(maps:get(slug, Bindings)),
     Stream = arizona_stream:reset(maps:get(monitors, Bindings), Items),
+    Now = erlang:system_time(millisecond),
     Bindings#{
         monitors => Stream,
         counts => leveilleur_ui:counts(),
-        updated_at => leveilleur_util:iso8601(erlang:system_time(millisecond))
+        announcements => leveilleur_service:active_announcements(maps:get(slug, Bindings), Now),
+        incidents => leveilleur_service:incident_history(maps:get(slug, Bindings), 7),
+        updated_at => leveilleur_util:iso8601(Now)
     }.
 
 mode_button(Label, Mode, Current) ->

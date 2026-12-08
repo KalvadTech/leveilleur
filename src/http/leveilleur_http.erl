@@ -5,6 +5,8 @@
 start_link() ->
     Dispatch = cowboy_router:compile([{'_', [
         {"/healthz", leveilleur_health_handler, []},
+        {"/badges/projects/:id", leveilleur_badge_handler, #{kind => project}},
+        {"/badges/monitors/:id", leveilleur_badge_handler, #{kind => monitor}},
         {"/admin", leveilleur_admin_redirect_handler, []},
         {"/api/v1/[...]", leveilleur_api_handler, []},
         {"/welcome", leveilleur_auth_handler, []},
@@ -62,6 +64,11 @@ arizona_routes() ->
         {live, <<"/admin/maintenance">>, leveilleur_admin_view, #{
             layouts => Layout,
             bindings => #{id => <<"admin-maintenance">>, title => <<"Maintenance - Le Veilleur">>, tab => maintenance},
+            middlewares => [Extract]
+        }},
+        {live, <<"/admin/announcements">>, leveilleur_admin_view, #{
+            layouts => Layout,
+            bindings => #{id => <<"admin-announcements">>, title => <<"Announcements - Le Veilleur">>, tab => announcements},
             middlewares => [Extract]
         }},
         {live, <<"/admin/settings">>, leveilleur_admin_view, #{

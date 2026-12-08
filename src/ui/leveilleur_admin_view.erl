@@ -30,6 +30,9 @@ mount(Bindings) ->
         maintenance_windows => leveilleur_service:list_maintenance_windows(),
         editing_maintenance => undefined,
         maintenance_form => #{timezone => <<"UTC">>},
+        announcements => leveilleur_service:list_announcements(),
+        editing_announcement => undefined,
+        announcement_form => #{starts_at => erlang:system_time(millisecond)},
         confirm_delete => undefined,
         new_api_key => undefined,
         toast => undefined,
@@ -61,6 +64,7 @@ render(Bindings) ->
                 tab_link(<<"Projects">>, projects, ?get(tab)),
                 tab_link(<<"Alert Channels">>, channels, ?get(tab)),
                 tab_link(<<"Maintenance">>, maintenance, ?get(tab)),
+                tab_link(<<"Announcements">>, announcements, ?get(tab)),
                 tab_link(<<"Settings">>, settings, ?get(tab))
             ]},
             {'div', [{id, <<"admin-content">>}], [
@@ -82,6 +86,12 @@ render(Bindings) ->
                         projects => ?get(projects),
                         form => ?get(maintenance_form),
                         editing => ?get(editing_maintenance)
+                    });
+                    announcements -> ?stateless(leveilleur_admin_ui, announcements, #{
+                        announcements => ?get(announcements),
+                        projects => ?get(projects),
+                        form => ?get(announcement_form),
+                        editing => ?get(editing_announcement)
                     });
                     settings -> ?stateless(leveilleur_admin_ui, settings, #{
                         settings => ?get(settings),
@@ -115,4 +125,5 @@ tab_path(monitors) -> <<"/admin/monitors">>;
 tab_path(projects) -> <<"/admin/projects">>;
 tab_path(channels) -> <<"/admin/alert-channels">>;
 tab_path(maintenance) -> <<"/admin/maintenance">>;
+tab_path(announcements) -> <<"/admin/announcements">>;
 tab_path(settings) -> <<"/admin/settings">>.

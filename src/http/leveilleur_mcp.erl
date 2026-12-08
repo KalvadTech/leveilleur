@@ -42,7 +42,11 @@ tools(_State) ->
         {list_maintenance_windows, <<"List maintenance windows">>, []},
         {create_maintenance_window, <<"Create a maintenance window">>, [target, weekdays, start_minute, end_minute, timezone]},
         {update_maintenance_window, <<"Update a maintenance window">>, [id]},
-        {delete_maintenance_window, <<"Delete a maintenance window">>, [id]}
+        {delete_maintenance_window, <<"Delete a maintenance window">>, [id]},
+        {list_announcements, <<"List announcements">>, []},
+        {create_announcement, <<"Create an announcement">>, [title]},
+        {update_announcement, <<"Update an announcement">>, [id]},
+        {delete_announcement, <<"Delete an announcement">>, [id]}
     ],
     [#{
         name => atom_to_binary(Name),
@@ -110,7 +114,15 @@ do_call(create_maintenance_window, Args) ->
 do_call(update_maintenance_window, Args) ->
     maintenance_result(leveilleur_service:update_maintenance_window(required(id, Args), Args));
 do_call(delete_maintenance_window, Args) ->
-    deleted(leveilleur_service:delete_maintenance_window(required(id, Args))).
+    deleted(leveilleur_service:delete_maintenance_window(required(id, Args)));
+do_call(list_announcements, _Args) ->
+    {ok, [leveilleur_dto:announcement(A) || A <- leveilleur_service:list_announcements()]};
+do_call(create_announcement, Args) ->
+    announcement_result(leveilleur_service:create_announcement(Args));
+do_call(update_announcement, Args) ->
+    announcement_result(leveilleur_service:update_announcement(required(id, Args), Args));
+do_call(delete_announcement, Args) ->
+    deleted(leveilleur_service:delete_announcement(required(id, Args))).
 
 project_result({ok, Value}) -> {ok, leveilleur_dto:project(Value)};
 project_result(Error) -> Error.
@@ -122,6 +134,8 @@ rule_result({ok, Value}) -> {ok, leveilleur_dto:rule(Value)};
 rule_result(Error) -> Error.
 maintenance_result({ok, Value}) -> {ok, leveilleur_dto:maintenance_window(Value)};
 maintenance_result(Error) -> Error.
+announcement_result({ok, Value}) -> {ok, leveilleur_dto:announcement(Value)};
+announcement_result(Error) -> Error.
 
 deleted(ok) -> {ok, #{<<"deleted">> => true}};
 deleted({error, Reason}) -> {error, Reason}.
@@ -159,6 +173,8 @@ property_type(weekdays) -> <<"array">>;
 property_type(start_minute) -> <<"integer">>;
 property_type(end_minute) -> <<"integer">>;
 property_type(days) -> <<"integer">>;
+property_type(starts_at) -> <<"integer">>;
+property_type(ends_at) -> <<"integer">>;
 property_type(_) -> <<"string">>.
 
 reply(Data, State) ->
