@@ -11,6 +11,7 @@ start(_StartType, _StartArgs) ->
     leveilleur_sup:start_link().
 
 stop(_State) ->
+    ok = leveilleur_http:stop(),
     _ = application:stop(mnesia),
     ok.
 

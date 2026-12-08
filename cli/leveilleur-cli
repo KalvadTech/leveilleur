@@ -27,6 +27,16 @@ print_token() {
     printf '%s\n' "$TOKEN"
 }
 
+print_path() {
+    RESULT=$1
+    PATH_VALUE=$(printf '%s\n' "$RESULT" | sed -n 's/.*{ok, *"\([^"]*\)"}.*/\1/p')
+    if [ -z "$PATH_VALUE" ]; then
+        printf '%s\n' "$RESULT" >&2
+        exit 1
+    fi
+    printf '%s\n' "$PATH_VALUE"
+}
+
 case "${1:-}" in
     init-oidc)
         print_token "$(call_cli 'leveilleur_cli:init_oidc().')"
@@ -42,8 +52,33 @@ case "${1:-}" in
         ESCAPED_SCOPES=$(printf '%s' "$SCOPES" | sed 's/\\/\\\\/g; s/"/\\"/g')
         print_token "$(call_cli "leveilleur_cli:api_key_create(<<\"$ESCAPED_NAME\">>, <<\"$ESCAPED_SCOPES\">>).")"
         ;;
+    backup)
+        COMMAND=${2:-}
+        case "$COMMAND" in
+            create)
+                if [ -z "${3:-}" ]; then
+                    print_path "$(call_cli 'leveilleur_cli:backup_create(<<>>).')"
+                else
+                    ESCAPED_DESTINATION=$(printf '%s' "$3" | sed 's/\\/\\\\/g; s/"/\\"/g')
+                    print_path "$(call_cli "leveilleur_cli:backup_create(<<\"$ESCAPED_DESTINATION\">>).")"
+                fi
+                ;;
+            restore)
+                if [ -z "${3:-}" ]; then
+                    echo "usage: leveilleur-cli backup restore /data/backups/ARCHIVE.tar.gz" >&2
+                    exit 2
+                fi
+                ESCAPED_ARCHIVE=$(printf '%s' "$3" | sed 's/\\/\\\\/g; s/"/\\"/g')
+                print_path "$(call_cli "leveilleur_cli:backup_restore(<<\"$ESCAPED_ARCHIVE\">>).")"
+                ;;
+            *)
+                echo "usage: leveilleur-cli backup create [directory] | backup restore ARCHIVE" >&2
+                exit 2
+                ;;
+        esac
+        ;;
     *)
-        echo "usage: leveilleur-cli init-oidc | api-key create [name] [scopes]" >&2
+        echo "usage: leveilleur-cli init-oidc | api-key create [name] [scopes] | backup create [directory] | backup restore ARCHIVE" >&2
         exit 2
         ;;
 esac

@@ -1,6 +1,6 @@
 -module(leveilleur_http).
 
--export([start_link/0]).
+-export([start_link/0, stop/0]).
 
 start_link() ->
     Dispatch = cowboy_router:compile([{'_', [
@@ -29,6 +29,23 @@ start_link() ->
             ok = arizona_cowboy_server:mount(leveilleur_http, #{routes => arizona_routes()}),
             ok = leveilleur_oidc:reload(),
             Ok;
+        {error, Reason} -> {error, Reason}
+    end.
+
+stop() ->
+    _ = cowboy:stop_listener(leveilleur_http),
+    _ = arizona_cowboy_server:unmount(leveilleur_http),
+    wait_for_port(leveilleur_util:port(), 100).
+
+wait_for_port(_Port, 0) -> {error, listener_stop_timeout};
+wait_for_port(Port, Attempts) ->
+    case gen_tcp:listen(Port, [{reuseaddr, true}]) of
+        {ok, Socket} ->
+            ok = gen_tcp:close(Socket),
+            ok;
+        {error, eaddrinuse} ->
+            timer:sleep(20),
+            wait_for_port(Port, Attempts - 1);
         {error, Reason} -> {error, Reason}
     end.
 

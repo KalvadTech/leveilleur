@@ -70,6 +70,29 @@ docker exec leveilleur \
 
 An admin key can also include the `admin` scope. API keys are shown once. Only hashes are stored.
 
+## Backup and restore
+
+Create an online-consistent backup of Mnesia and all Parquet history:
+
+```bash
+docker exec leveilleur \
+  /opt/leveilleur/bin/leveilleur-cli backup create
+```
+
+The command prints the archive path, normally `/data/backups/leveilleur-backup-TIMESTAMP-ID.tar.gz`. Copy this file to separate storage. An optional directory argument changes the destination.
+
+Restore an archive while the container is running:
+
+```bash
+docker exec leveilleur \
+  /opt/leveilleur/bin/leveilleur-cli backup restore \
+  /data/backups/leveilleur-backup-TIMESTAMP-ID.tar.gz
+```
+
+Restore stops the application briefly, replaces Mnesia and history, and starts the application again. The command prints a `/data/pre-restore-TIMESTAMP-ID` path. This directory contains the previous data for rollback. Keep it until the restored service is verified. Invalid archives are rejected before the application stops.
+
+To roll back a restore, run `backup create`, then restore the archive that was created before the change. The `pre-restore` directory is also a direct copy of the prior Mnesia and history data. Restore archives only on a compatible Le Veilleur version, and test the restore before an upgrade.
+
 ## Main URLs
 
 - `/`: live wallboard.
