@@ -78,16 +78,6 @@ arizona_routes() ->
             bindings => #{id => <<"admin-channels">>, title => <<"Alert Channels - Le Veilleur">>, tab => channels},
             middlewares => [Extract]
         }},
-        {live, <<"/admin/maintenance">>, leveilleur_admin_view, #{
-            layouts => Layout,
-            bindings => #{id => <<"admin-maintenance">>, title => <<"Maintenance - Le Veilleur">>, tab => maintenance},
-            middlewares => [Extract]
-        }},
-        {live, <<"/admin/announcements">>, leveilleur_admin_view, #{
-            layouts => Layout,
-            bindings => #{id => <<"admin-announcements">>, title => <<"Announcements - Le Veilleur">>, tab => announcements},
-            middlewares => [Extract]
-        }},
         {live, <<"/admin/settings">>, leveilleur_admin_view, #{
             layouts => Layout,
             bindings => #{id => <<"admin-settings">>, title => <<"Settings - Le Veilleur">>, tab => settings},

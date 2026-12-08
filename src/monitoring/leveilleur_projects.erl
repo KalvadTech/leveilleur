@@ -44,11 +44,7 @@ delete_project(Slug) ->
         {ok, _} ->
             case [M || M <- leveilleur_monitors:list_monitors(), M#monitor.project_slug =:= Slug] of
                 [] ->
-                    Announcements = [A || A <- leveilleur_announcements:list_announcements(), A#announcement.project_slug =:= Slug],
-                    ok = leveilleur_store:transaction(fun() ->
-                        lists:foreach(fun(A) -> ok = mnesia:delete(announcement, A#announcement.id, write) end, Announcements),
-                        ok = mnesia:delete(project, Slug, write)
-                    end),
+                    ok = leveilleur_store:delete(project, Slug),
                     ok = notify_change(),
                     ok;
                 _ -> {error, {in_use, <<"move or delete the project's monitors first">>}}

@@ -95,76 +95,6 @@ authorized(<<"close_preview">>, _Payload, Bindings) ->
     {Bindings#{preview => undefined}, #{}, []};
 authorized(<<"test_channel">>, #{<<"id">> := Id}, Bindings) ->
     finish(leveilleur_service:test_alert_channel(Id), Bindings, <<"Test notification sent">>);
-authorized(<<"edit_maintenance">>, #{<<"id">> := Id}, Bindings) ->
-    case leveilleur_service:get_maintenance_window(Id) of
-        {ok, Window} ->
-            Form = #{
-                target => maps:get(<<"target">>, leveilleur_dto:maintenance_window(Window)),
-                weekdays => Window#maintenance_window.weekdays,
-                start_minute => Window#maintenance_window.start_minute,
-                end_minute => Window#maintenance_window.end_minute,
-                timezone => Window#maintenance_window.timezone
-            },
-            State = Bindings#{editing_maintenance => Id, maintenance_form => Form},
-            {State, #{}, [arizona_js:scroll_to(<<"#maintenance-form">>)]};
-        {error, not_found} -> failure(Bindings, not_found)
-    end;
-authorized(<<"reset_maintenance">>, _Payload, Bindings) ->
-    {reset_maintenance(Bindings), #{}, []};
-authorized(<<"save_maintenance">>, Payload, Bindings) ->
-    Weekdays = [Day || Day <- lists:seq(1, 7), leveilleur_ui_form:checked(<<"weekday_", (integer_to_binary(Day))/binary>>, Payload)],
-    Input = #{
-        <<"target">> => leveilleur_ui_form:text(target, Payload, <<>>),
-        <<"weekdays">> => Weekdays,
-        <<"start_minute">> => time_minutes(start_minute, Payload),
-        <<"end_minute">> => time_minutes(end_minute, Payload),
-        <<"timezone">> => leveilleur_ui_form:text(timezone, Payload, <<"UTC">>)
-    },
-    Result = case maps:get(editing_maintenance, Bindings, undefined) of
-        undefined -> leveilleur_service:create_maintenance_window(Input);
-        Id -> leveilleur_service:update_maintenance_window(Id, Input)
-    end,
-    case Result of
-        {ok, _} -> success(reset_maintenance(Bindings), <<"Maintenance window saved">>);
-        {error, Reason} -> failure(Bindings#{maintenance_form => Input#{weekdays => Weekdays}}, Reason)
-    end;
-authorized(<<"edit_announcement">>, #{<<"id">> := Id}, Bindings) ->
-    case leveilleur_service:get_announcement(Id) of
-        {ok, Announcement} ->
-            Form = #{
-                project_slug => case Announcement#announcement.project_slug of
-                    undefined -> <<"all">>;
-                    Slug -> Slug
-                end,
-                title => Announcement#announcement.title,
-                body => Announcement#announcement.body,
-                severity => leveilleur_util:binary(Announcement#announcement.severity),
-                starts_at => Announcement#announcement.starts_at,
-                ends_at => Announcement#announcement.ends_at
-            },
-            State = Bindings#{editing_announcement => Id, announcement_form => Form},
-            {State, #{}, [arizona_js:scroll_to(<<"#announcement-form">>)]};
-        {error, not_found} -> failure(Bindings, not_found)
-    end;
-authorized(<<"reset_announcement">>, _Payload, Bindings) ->
-    {reset_announcement(Bindings), #{}, []};
-authorized(<<"save_announcement">>, Payload, Bindings) ->
-    Input = #{
-        <<"project_slug">> => leveilleur_ui_form:text(project_slug, Payload, <<"all">>),
-        <<"title">> => leveilleur_ui_form:text(title, Payload, <<>>),
-        <<"body">> => leveilleur_ui_form:text(body, Payload, <<>>),
-        <<"severity">> => leveilleur_ui_form:text(severity, Payload, <<"info">>),
-        <<"starts_at">> => leveilleur_ui_form:text(starts_at, Payload, <<>>),
-        <<"ends_at">> => leveilleur_ui_form:text(ends_at, Payload, <<>>)
-    },
-    Result = case maps:get(editing_announcement, Bindings, undefined) of
-        undefined -> leveilleur_service:create_announcement(Input);
-        Id -> leveilleur_service:update_announcement(Id, Input)
-    end,
-    case Result of
-        {ok, _} -> success(reset_announcement(Bindings), <<"Announcement saved">>);
-        {error, Reason} -> failure(Bindings#{announcement_form => Input}, Reason)
-    end;
 authorized(<<"save_oidc">>, Payload, Bindings) ->
     finish(leveilleur_service:update_setting(oidc, Payload), Bindings, <<"OIDC settings saved">>);
 authorized(<<"create_local_user">>, Payload, Bindings) ->
@@ -209,8 +139,6 @@ refresh(Bindings0) ->
         counts => leveilleur_ui:counts(Items),
         projects => leveilleur_service:list_projects(),
         channels => leveilleur_service:list_alert_channels(),
-        maintenance_windows => leveilleur_service:list_maintenance_windows(),
-        announcements => leveilleur_service:list_announcements(),
         settings => leveilleur_dto:settings(leveilleur_service:settings()),
         users => leveilleur_service:list_users(),
         api_keys => leveilleur_service:list_api_keys()
@@ -254,12 +182,6 @@ reset_project(Bindings) ->
 reset_channel(Bindings) ->
     Bindings#{editing_channel => undefined, channel_form => #{medium => <<"ntfy">>}}.
 
-reset_maintenance(Bindings) ->
-    Bindings#{editing_maintenance => undefined, maintenance_form => #{timezone => <<"UTC">>}}.
-
-reset_announcement(Bindings) ->
-    Bindings#{editing_announcement => undefined, announcement_form => #{starts_at => erlang:system_time(millisecond)}}.
-
 preview_monitor_id(Payload, Bindings) ->
     case leveilleur_ui_form:text(monitor_id, Payload, <<>>) of
         <<>> ->
@@ -271,21 +193,9 @@ preview_monitor_id(Payload, Bindings) ->
         Value -> Value
     end.
 
-time_minutes(Key, Payload) ->
-    case leveilleur_ui_form:value(Key, Payload, 0) of
-        Value when is_integer(Value) -> Value;
-        Value ->
-            case binary:split(Value, <<":">>) of
-                [Hour, Minute] -> leveilleur_util:integer(Hour, 0) * 60 + leveilleur_util:integer(Minute, 0);
-                _ -> leveilleur_util:integer(Value, 0)
-            end
-    end.
-
 delete(<<"monitor">>, Id) -> leveilleur_service:delete_monitor(Id);
 delete(<<"project">>, Id) -> leveilleur_service:delete_project(Id);
 delete(<<"channel">>, Id) -> leveilleur_service:delete_alert_channel(Id);
-delete(<<"maintenance">>, Id) -> leveilleur_service:delete_maintenance_window(Id);
-delete(<<"announcement">>, Id) -> leveilleur_service:delete_announcement(Id);
 delete(<<"api_key">>, Id) -> leveilleur_service:delete_api_key(Id);
 delete(_, _) -> {error, not_found}.
 

@@ -17,7 +17,6 @@ admin_templates_test_() ->
         {"settings", fun settings/0},
         {"projects", fun projects/0},
         {"alert channels", fun channels/0},
-        {"maintenance", fun maintenance/0},
         {"monitor list", fun monitors/0},
         {"monitor form", fun monitor_form/0}
     ].
@@ -172,32 +171,6 @@ channels() ->
         <<"id=\"channel-email-ssl\"">>,
         <<"id=\"channel-webhook-headers\"">>,
         <<"Operations">>
-    ]).
-
-maintenance() ->
-    Html = render(leveilleur_admin_maintenance, maintenance, #{
-        monitors => leveilleur_ui:stream([#{id => <<"api">>, name => <<"API">>}]),
-        projects => [#project{slug = <<"default">>, name = <<"Default">>}],
-        form => #{},
-        maintenance_windows => [
-            #maintenance_window{
-                id = <<"window-1">>,
-                monitor_id = <<"api">>,
-                project_slug = undefined,
-                weekdays = [1, 2, 3, 4, 5],
-                start_minute = 1320,
-                end_minute = 360,
-                timezone = <<"Europe/Paris">>
-            }
-        ]
-    }),
-    assert_contains(Html, [
-        <<"id=\"maintenance-target\"">>,
-        <<"id=\"maintenance-start\"">>,
-        <<"id=\"maintenance-end\"">>,
-        <<"id=\"maintenance-timezone\"">>,
-        <<"Europe/Paris">>,
-        <<"22:00 - 06:00">>
     ]).
 
 monitors() ->

@@ -32,18 +32,6 @@
     create_alert_rule/1,
     update_alert_rule/2,
     delete_alert_rule/1,
-    list_maintenance_windows/0,
-    get_maintenance_window/1,
-    create_maintenance_window/1,
-    update_maintenance_window/2,
-    delete_maintenance_window/1,
-    list_announcements/0,
-    get_announcement/1,
-    create_announcement/1,
-    update_announcement/2,
-    delete_announcement/1,
-    active_announcements/2,
-    incident_history/2,
     status_summary/0,
     active_incidents/0,
     settings/0,
@@ -117,30 +105,6 @@ create_alert_rule(A1) -> leveilleur_alerts:create_alert_rule(A1).
 update_alert_rule(A1, A2) -> leveilleur_alerts:update_alert_rule(A1, A2).
 
 delete_alert_rule(A1) -> leveilleur_alerts:delete_alert_rule(A1).
-
-list_maintenance_windows() -> leveilleur_maintenance:list_maintenance_windows().
-
-get_maintenance_window(A1) -> leveilleur_maintenance:get_maintenance_window(A1).
-
-create_maintenance_window(A1) -> leveilleur_maintenance:create_maintenance_window(A1).
-
-update_maintenance_window(A1, A2) -> leveilleur_maintenance:update_maintenance_window(A1, A2).
-
-delete_maintenance_window(A1) -> leveilleur_maintenance:delete_maintenance_window(A1).
-
-list_announcements() -> leveilleur_announcements:list_announcements().
-
-get_announcement(A1) -> leveilleur_announcements:get_announcement(A1).
-
-create_announcement(A1) -> leveilleur_announcements:create_announcement(A1).
-
-update_announcement(A1, A2) -> leveilleur_announcements:update_announcement(A1, A2).
-
-delete_announcement(A1) -> leveilleur_announcements:delete_announcement(A1).
-
-active_announcements(A1, A2) -> leveilleur_announcements:active(A1, A2).
-
-incident_history(A1, A2) -> leveilleur_announcements:incident_history(A1, A2).
 
 status_summary() -> leveilleur_accounts:status_summary().
 

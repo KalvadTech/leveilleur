@@ -11,7 +11,6 @@
     {alert_channel, set, record_info(fields, alert_channel)},
     {alert_rule, set, record_info(fields, alert_rule)},
     {alert_state, set, record_info(fields, alert_state)},
-    {maintenance_window, set, record_info(fields, maintenance_window)},
     {api_key, set, record_info(fields, api_key)},
     {user, set, record_info(fields, user)},
     {local_user, set, record_info(fields, local_user)},

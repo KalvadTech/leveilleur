@@ -38,15 +38,7 @@ tools(_State) ->
         {list_alert_rules, <<"List alert rules">>, []},
         {create_alert_rule, <<"Create an alert rule">>, [monitor_id, channel_id]},
         {update_alert_rule, <<"Update an alert rule">>, [rule_id]},
-        {delete_alert_rule, <<"Delete an alert rule">>, [rule_id]},
-        {list_maintenance_windows, <<"List maintenance windows">>, []},
-        {create_maintenance_window, <<"Create a maintenance window">>, [target, weekdays, start_minute, end_minute, timezone]},
-        {update_maintenance_window, <<"Update a maintenance window">>, [id]},
-        {delete_maintenance_window, <<"Delete a maintenance window">>, [id]},
-        {list_announcements, <<"List announcements">>, []},
-        {create_announcement, <<"Create an announcement">>, [title]},
-        {update_announcement, <<"Update an announcement">>, [id]},
-        {delete_announcement, <<"Delete an announcement">>, [id]}
+        {delete_alert_rule, <<"Delete an alert rule">>, [rule_id]}
     ],
     [#{
         name => atom_to_binary(Name),
@@ -106,23 +98,7 @@ do_call(delete_alert_channel, Args) -> deleted(leveilleur_service:delete_alert_c
 do_call(list_alert_rules, _Args) -> {ok, [leveilleur_dto:rule(R) || R <- leveilleur_service:list_alert_rules()]};
 do_call(create_alert_rule, Args) -> rule_result(leveilleur_service:create_alert_rule(Args));
 do_call(update_alert_rule, Args) -> rule_result(leveilleur_service:update_alert_rule(required(rule_id, Args), Args));
-do_call(delete_alert_rule, Args) -> deleted(leveilleur_service:delete_alert_rule(required(rule_id, Args)));
-do_call(list_maintenance_windows, _Args) ->
-    {ok, [leveilleur_dto:maintenance_window(W) || W <- leveilleur_service:list_maintenance_windows()]};
-do_call(create_maintenance_window, Args) ->
-    maintenance_result(leveilleur_service:create_maintenance_window(Args));
-do_call(update_maintenance_window, Args) ->
-    maintenance_result(leveilleur_service:update_maintenance_window(required(id, Args), Args));
-do_call(delete_maintenance_window, Args) ->
-    deleted(leveilleur_service:delete_maintenance_window(required(id, Args)));
-do_call(list_announcements, _Args) ->
-    {ok, [leveilleur_dto:announcement(A) || A <- leveilleur_service:list_announcements()]};
-do_call(create_announcement, Args) ->
-    announcement_result(leveilleur_service:create_announcement(Args));
-do_call(update_announcement, Args) ->
-    announcement_result(leveilleur_service:update_announcement(required(id, Args), Args));
-do_call(delete_announcement, Args) ->
-    deleted(leveilleur_service:delete_announcement(required(id, Args))).
+do_call(delete_alert_rule, Args) -> deleted(leveilleur_service:delete_alert_rule(required(rule_id, Args))).
 
 project_result({ok, Value}) -> {ok, leveilleur_dto:project(Value)};
 project_result(Error) -> Error.
@@ -132,11 +108,6 @@ channel_result({ok, Value}) -> {ok, leveilleur_dto:channel(Value)};
 channel_result(Error) -> Error.
 rule_result({ok, Value}) -> {ok, leveilleur_dto:rule(Value)};
 rule_result(Error) -> Error.
-maintenance_result({ok, Value}) -> {ok, leveilleur_dto:maintenance_window(Value)};
-maintenance_result(Error) -> Error.
-announcement_result({ok, Value}) -> {ok, leveilleur_dto:announcement(Value)};
-announcement_result(Error) -> Error.
-
 deleted(ok) -> {ok, #{<<"deleted">> => true}};
 deleted({error, Reason}) -> {error, Reason}.
 
@@ -169,12 +140,7 @@ history_with_trends(Error) -> Error.
 
 property_type(config) -> <<"object">>;
 property_type(alert_rules) -> <<"array">>;
-property_type(weekdays) -> <<"array">>;
-property_type(start_minute) -> <<"integer">>;
-property_type(end_minute) -> <<"integer">>;
 property_type(days) -> <<"integer">>;
-property_type(starts_at) -> <<"integer">>;
-property_type(ends_at) -> <<"integer">>;
 property_type(_) -> <<"string">>.
 
 reply(Data, State) ->
