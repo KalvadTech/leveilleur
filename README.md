@@ -4,7 +4,7 @@ Le Veilleur is a self-hosted uptime monitor written in pure Erlang/OTP. It runs 
 
 ## Features
 
-- HTTP, TLS certificate, and remote Le Veilleur monitors.
+- HTTP, TLS certificate, TCP, DNS, and remote Le Veilleur monitors.
 - Live wallboard with status counts, filters, and WebSocket updates.
 - Monitor details with 24h availability, latency stats, and check history.
 - Seven and 30-day history with daily availability, latency, and downtime periods.
@@ -94,6 +94,32 @@ Checks status code, latency, optional body text, headers, method, and redirects.
 Checks certificate validity, chain, hostname, and expiry thresholds. `warn_days` and `critical_days` control the result.
 
 `resolve_to` is an optional IPv4 or IPv6 override. It changes only the address used for the connection. SNI and certificate hostname checks still use the original hostname. This is useful for internal DNS or split-horizon DNS.
+
+### TCP
+
+Checks that a TCP connection can be opened. Set `host` and `port`. `banner_contains` is optional and checks text sent by the server after connecting.
+
+### DNS
+
+Checks DNS answers for `A`, `AAAA`, `CNAME`, `MX`, `NS`, or `TXT` queries. Set `name`, `query_type`, and an optional `expected` list. Every expected answer must be present. `server` and `port` can override the system DNS server.
+
+```json
+{
+  "name": "Public DNS",
+  "project_slug": "default",
+  "type": "dns",
+  "config": {
+    "name": "example.com",
+    "query_type": "A",
+    "expected": ["192.0.2.10"],
+    "server": "10.0.0.2",
+    "port": 53
+  },
+  "interval_ms": 30000,
+  "timeout_ms": 5000,
+  "enabled": true
+}
+```
 
 ### Remote Le Veilleur
 

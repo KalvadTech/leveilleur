@@ -30,6 +30,10 @@ format_reason({bad_cert, Type}, Config, _TimeoutMs) ->
     tls_message(Type, target(Config));
 format_reason(timeout, _Config, TimeoutMs) ->
     iolist_to_binary(io_lib:format("request timed out after ~bms", [TimeoutMs]));
+format_reason(Reason, Config, _TimeoutMs) when Reason =:= econnrefused; Reason =:= econnreset; Reason =:= ehostunreach; Reason =:= enetunreach; Reason =:= etimedout; Reason =:= nxdomain ->
+    network_message(Reason, target(Config));
+format_reason({dns_rcode, Rcode}, _Config, _TimeoutMs) ->
+    iolist_to_binary(io_lib:format("DNS query returned error code ~b", [Rcode]));
 format_reason(closed, Config, _TimeoutMs) ->
     <<"connection closed (", (target(Config))/binary, ")">>;
 format_reason({error, Reason}, Config, TimeoutMs) ->
@@ -64,6 +68,8 @@ address_target(_, Config) -> target(Config).
 
 target(#{host := Host, port := Port}) ->
     <<(leveilleur_util:binary(Host))/binary, ":", (integer_to_binary(Port))/binary>>;
+target(#{name := Name, query_type := Type}) ->
+    <<Name/binary, " ", (string:uppercase(leveilleur_util:binary(Type)))/binary>>;
 target(#{url := Url}) ->
     case uri_string:parse(Url) of
         #{host := Host, port := Port} -> <<(leveilleur_util:binary(Host))/binary, ":", (integer_to_binary(Port))/binary>>;
@@ -83,4 +89,6 @@ ssl_options() ->
 
 module(http) -> leveilleur_probe_http;
 module(tls_cert) -> leveilleur_probe_tls_cert;
+module(tcp) -> leveilleur_probe_tcp;
+module(dns) -> leveilleur_probe_dns;
 module(leveilleur_node) -> leveilleur_probe_node.

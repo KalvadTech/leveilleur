@@ -135,6 +135,8 @@ health_counts(_) -> leveilleur_ui_data:counts().
 
 type_label(http) -> <<"HTTP">>;
 type_label(tls_cert) -> <<"TLS">>;
+type_label(tcp) -> <<"TCP">>;
+type_label(dns) -> <<"DNS">>;
 type_label(leveilleur_node) -> <<"NODE">>.
 
 toast(Bindings) ->

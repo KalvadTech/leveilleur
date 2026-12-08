@@ -181,8 +181,13 @@ host(Monitor) ->
     case Monitor#monitor.type of
         http -> url_host(maps:get(url, Monitor#monitor.config));
         leveilleur_node -> url_host(maps:get(url, Monitor#monitor.config));
-        tls_cert -> <<(maps:get(host, Monitor#monitor.config))/binary, ":", (integer_to_binary(maps:get(port, Monitor#monitor.config)))/binary>>
+        tls_cert -> host_port(Monitor#monitor.config);
+        tcp -> host_port(Monitor#monitor.config);
+        dns -> maps:get(name, Monitor#monitor.config)
     end.
+
+host_port(Config) ->
+    <<(maps:get(host, Config))/binary, ":", (integer_to_binary(maps:get(port, Config)))/binary>>.
 
 url_host(Url) ->
     case uri_string:parse(Url) of
@@ -194,7 +199,9 @@ target(Monitor) ->
     case Monitor#monitor.type of
         http -> maps:get(url, Monitor#monitor.config);
         leveilleur_node -> maps:get(url, Monitor#monitor.config);
-        tls_cert -> host(Monitor)
+        tls_cert -> host(Monitor);
+        tcp -> host(Monitor);
+        dns -> host(Monitor)
     end.
 
 metric(_Type, paused, _Status) -> <<"Paused">>;
@@ -206,6 +213,11 @@ metric(leveilleur_node, _Actual, Status) ->
     Metrics = Status#monitor_status.metrics,
     [integer_to_binary(maps:get(remote_down, Metrics, 0)), <<" down / ">>,
         integer_to_binary(maps:get(remote_warn, Metrics, 0)), <<" warn">>];
+metric(tcp, down, Status) -> Status#monitor_status.reason;
+metric(tcp, _Actual, Status) -> [integer_to_binary(Status#monitor_status.latency_ms), <<"ms">>];
+metric(dns, down, Status) -> Status#monitor_status.reason;
+metric(dns, _Actual, Status) ->
+    [integer_to_binary(maps:get(answer_count, Status#monitor_status.metrics, 0)), <<" answers">>];
 metric(http, down, Status) ->
     case maps:get(status_code, Status#monitor_status.metrics, undefined) of
         undefined -> Status#monitor_status.reason;

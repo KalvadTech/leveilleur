@@ -31,12 +31,9 @@ render(Bindings) ->
                 {'div', [{class, <<"type-grid">>}], [
                     type_card(<<"http">>, <<"HTTP">>, <<"HTTP / HTTPS">>, <<"Status, latency, and body">>, Bindings),
                     type_card(<<"tls_cert">>, <<"TLS">>, <<"TLS Certificate">>, <<"Expiry and chain health">>, Bindings),
-                    type_card(<<"leveilleur_node">>, <<"NODE">>, <<"Le Veilleur">>, <<"Remote instance health">>, Bindings),
-                    {'div', [{class, <<"type-card disabled">>}], [
-                        {span, [{class, <<"type-badge">>}], [<<"TCP">>]},
-                        {strong, [], [<<"TCP Port">>]},
-                        {span, [{class, <<"muted">>}], [<<"Soon">>]}
-                    ]}
+                    type_card(<<"tcp">>, <<"TCP">>, <<"TCP Port">>, <<"Connection and banner checks">>, Bindings),
+                    type_card(<<"dns">>, <<"DNS">>, <<"DNS Query">>, <<"Records and expected values">>, Bindings),
+                    type_card(<<"leveilleur_node">>, <<"NODE">>, <<"Le Veilleur">>, <<"Remote instance health">>, Bindings)
                 ]}
             ]},
             {section, [{class, <<"panel inset">>}], [
@@ -58,6 +55,22 @@ render(Bindings) ->
                         ?stateless(leveilleur_admin_components, field, #{id => <<"monitor-tls-port">>, name => <<"tls_port">>, label => <<"Port">>, placeholder => <<"443">>, type => <<"number">>, extra_class => <<>>, value => config_text(tls_cert, port, Bindings, <<"443">>)}),
                         ?stateless(leveilleur_admin_components, field, #{id => <<"monitor-tls-warn">>, name => <<"tls_warn_days">>, label => <<"Warn Threshold (Days)">>, placeholder => <<"14">>, type => <<"number">>, extra_class => <<>>, value => config_text(tls_cert, warn_days, Bindings, <<"14">>)}),
                         ?stateless(leveilleur_admin_components, field, #{id => <<"monitor-tls-critical">>, name => <<"tls_critical_days">>, label => <<"Critical Threshold (Days)">>, placeholder => <<"3">>, type => <<"number">>, extra_class => <<>>, value => config_text(tls_cert, critical_days, Bindings, <<"3">>)})
+                    ]}
+                ]},
+                {'div', [{id, <<"monitor-config-tcp">>}, {class, section_class(<<"tcp">>, Bindings)}], [
+                    {'div', [{class, <<"form-grid">>}], [
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"monitor-tcp-host">>, name => <<"tcp_host">>, label => <<"Hostname or IP">>, placeholder => <<"db.internal.example">>, type => <<"text">>, extra_class => <<"wide">>, value => config_text(tcp, host, Bindings, <<>>)}),
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"monitor-tcp-port">>, name => <<"tcp_port">>, label => <<"Port">>, placeholder => <<"5432">>, type => <<"number">>, extra_class => <<>>, value => config_text(tcp, port, Bindings, <<"5432">>)}),
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"monitor-tcp-banner">>, name => <<"tcp_banner_contains">>, label => <<"Banner contains (optional)">>, placeholder => <<"SSH-2.0">>, type => <<"text">>, extra_class => <<>>, value => config_text(tcp, banner_contains, Bindings, <<>>)})
+                    ]}
+                ]},
+                {'div', [{id, <<"monitor-config-dns">>}, {class, section_class(<<"dns">>, Bindings)}], [
+                    {'div', [{class, <<"form-grid">>}], [
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"monitor-dns-name">>, name => <<"dns_name">>, label => <<"Query name">>, placeholder => <<"example.com">>, type => <<"text">>, extra_class => <<"wide">>, value => config_text(dns, name, Bindings, <<>>)}),
+                        ?stateless(leveilleur_admin_components, select_field, #{id => <<"monitor-dns-type">>, name => <<"dns_query_type">>, label => <<"Query type">>, values => [<<"A">>, <<"AAAA">>, <<"CNAME">>, <<"MX">>, <<"NS">>, <<"TXT">>], value => config_text(dns, query_type, Bindings, <<"A">>)}),
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"monitor-dns-expected">>, name => <<"dns_expected">>, label => <<"Expected answers, comma separated">>, placeholder => <<"192.0.2.10, 192.0.2.11">>, type => <<"text">>, extra_class => <<>>, value => config_text(dns, expected, Bindings, <<>>)}),
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"monitor-dns-server">>, name => <<"dns_server">>, label => <<"DNS server IP (optional)">>, placeholder => <<"10.0.0.2">>, type => <<"text">>, extra_class => <<>>, value => config_text(dns, server, Bindings, <<>>)}),
+                        ?stateless(leveilleur_admin_components, field, #{id => <<"monitor-dns-port">>, name => <<"dns_port">>, label => <<"DNS server port">>, placeholder => <<"53">>, type => <<"number">>, extra_class => <<>>, value => config_text(dns, port, Bindings, <<"53">>)})
                     ]}
                 ]},
                 {'div', [{id, <<"monitor-config-leveilleur_node">>}, {class, section_class(<<"leveilleur_node">>, Bindings)}], [

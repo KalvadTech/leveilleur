@@ -109,6 +109,8 @@ default_form() ->
         configs => #{
             http => #{},
             tls_cert => #{},
+            tcp => #{},
+            dns => #{},
             leveilleur_node => #{}
         }
     }.
@@ -130,6 +132,20 @@ config_form(tls_cert, Config) ->
         port => integer_to_binary(maps:get(port, Config, 443)),
         warn_days => integer_to_binary(maps:get(warn_days, Config, 14)),
         critical_days => integer_to_binary(maps:get(critical_days, Config, 3))
+    };
+config_form(tcp, Config) ->
+    #{
+        host => maps:get(host, Config, <<>>),
+        port => integer_to_binary(maps:get(port, Config, 5432)),
+        banner_contains => maps:get(banner_contains, Config, <<>>)
+    };
+config_form(dns, Config) ->
+    #{
+        name => maps:get(name, Config, <<>>),
+        query_type => string:uppercase(leveilleur_util:binary(maps:get(query_type, Config, a))),
+        expected => iolist_to_binary(lists:join(<<", ">>, maps:get(expected, Config, []))),
+        server => optional_text(maps:get(server, Config, <<>>)),
+        port => integer_to_binary(maps:get(port, Config, 53))
     };
 config_form(leveilleur_node, Config) ->
     #{
@@ -180,6 +196,18 @@ form_from_payload(Payload) ->
                 port => leveilleur_ui_form:text(tls_port, Payload, <<"443">>),
                 warn_days => leveilleur_ui_form:text(tls_warn_days, Payload, <<"14">>),
                 critical_days => leveilleur_ui_form:text(tls_critical_days, Payload, <<"3">>)
+            },
+            tcp => #{
+                host => leveilleur_ui_form:text(tcp_host, Payload, <<>>),
+                port => leveilleur_ui_form:text(tcp_port, Payload, <<"5432">>),
+                banner_contains => leveilleur_ui_form:text(tcp_banner_contains, Payload, <<>>)
+            },
+            dns => #{
+                name => leveilleur_ui_form:text(dns_name, Payload, <<>>),
+                query_type => leveilleur_ui_form:text(dns_query_type, Payload, <<"A">>),
+                expected => leveilleur_ui_form:text(dns_expected, Payload, <<>>),
+                server => leveilleur_ui_form:text(dns_server, Payload, <<>>),
+                port => leveilleur_ui_form:text(dns_port, Payload, <<"53">>)
             },
             leveilleur_node => #{
                 url => leveilleur_ui_form:text(node_url, Payload, <<>>),
@@ -261,6 +289,20 @@ monitor_config(tls_cert, Config) ->
         warn_days => leveilleur_util:integer(maps:get(warn_days, Config), 14),
         critical_days => leveilleur_util:integer(maps:get(critical_days, Config), 3)
     };
+monitor_config(tcp, Config) ->
+    #{
+        host => maps:get(host, Config),
+        port => leveilleur_util:integer(maps:get(port, Config), 5432),
+        banner_contains => maps:get(banner_contains, Config)
+    };
+monitor_config(dns, Config) ->
+    #{
+        name => maps:get(name, Config),
+        query_type => maps:get(query_type, Config),
+        expected => [string:trim(Item) || Item <- binary:split(maps:get(expected, Config), <<",">>, [global]), string:trim(Item) =/= <<>>],
+        server => maps:get(server, Config),
+        port => leveilleur_util:integer(maps:get(port, Config), 53)
+    };
 monitor_config(leveilleur_node, Config) ->
     #{url => maps:get(url, Config), api_key => maps:get(api_key, Config)}.
 
@@ -280,6 +322,8 @@ rule_input(Rule) ->
     }.
 
 monitor_type(<<"tls_cert">>) -> tls_cert;
+monitor_type(<<"tcp">>) -> tcp;
+monitor_type(<<"dns">>) -> dns;
 monitor_type(<<"leveilleur_node">>) -> leveilleur_node;
 monitor_type(_) -> http.
 

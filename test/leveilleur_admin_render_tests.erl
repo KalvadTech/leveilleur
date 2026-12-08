@@ -229,6 +229,8 @@ monitor_form() ->
         <<"2. Monitor type">>,
         <<"id=\"monitor-http-url\"">>,
         <<"id=\"monitor-tls-resolve\"">>,
+        <<"id=\"monitor-tcp-host\"">>,
+        <<"id=\"monitor-dns-name\"">>,
         <<"Operations">>
     ]).
 

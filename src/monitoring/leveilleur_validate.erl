@@ -147,6 +147,20 @@ monitor_config(tls_cert, Input, _Previous) when is_map(Input) ->
         warn_days => WarnDays,
         critical_days => CriticalDays
     };
+monitor_config(tcp, Input, _Previous) when is_map(Input) ->
+    #{
+        host => required(<<"host">>, value(host, Input, undefined)),
+        port => bounded(value(port, Input, 0), 1, 65535, <<"port">>),
+        banner_contains => optional_binary(value(banner_contains, Input, <<>>))
+    };
+monitor_config(dns, Input, _Previous) when is_map(Input) ->
+    #{
+        name => required(<<"name">>, value(name, Input, undefined)),
+        query_type => dns_query_type(value(query_type, Input, a)),
+        expected => dns_expected(value(expected, Input, [])),
+        server => optional_ip(value(server, Input, undefined), <<"server">>),
+        port => bounded(value(port, Input, 53), 1, 65535, <<"port">>)
+    };
 monitor_config(leveilleur_node, Input, Previous) when is_map(Input) ->
     BaseUrl = url(value(url, Input, undefined), <<"url">>),
     ApiKey = required(<<"api_key">>, secret(value(api_key, Input, undefined), api_key, Previous)),
@@ -180,14 +194,31 @@ channel_config(webhook, Input, Previous) ->
         headers => headers(value(headers, Input, #{}), maps:get(headers, Previous, #{}))
     }.
 
-resolve_to(undefined) -> undefined;
-resolve_to(<<>>) -> undefined;
-resolve_to(Value) when is_binary(Value) ->
+resolve_to(Value) -> optional_ip(Value, <<"resolve_to">>).
+
+optional_ip(undefined, _Field) -> undefined;
+optional_ip(<<>>, _Field) -> undefined;
+optional_ip(Value, Field) when is_binary(Value) ->
     case inet:parse_address(binary_to_list(Value)) of
         {ok, _Ip} -> Value;
-        {error, _} -> invalid(<<"resolve_to">>, <<"must be a valid IPv4 or IPv6 address">>)
+        {error, _} -> invalid(Field, <<"must be a valid IPv4 or IPv6 address">>)
     end;
-resolve_to(_) -> invalid(<<"resolve_to">>, <<"must be a valid IPv4 or IPv6 address">>).
+optional_ip(_, Field) -> invalid(Field, <<"must be a valid IPv4 or IPv6 address">>).
+
+dns_expected(Value) when is_binary(Value) ->
+    dns_expected([string:trim(Item) || Item <- binary:split(Value, <<",">>, [global]), string:trim(Item) =/= <<>>]);
+dns_expected(Value) when is_list(Value) ->
+    [required(<<"expected">>, Item) || Item <- Value];
+dns_expected(_) -> invalid(<<"expected">>, <<"must be a list of expected DNS answers">>).
+
+dns_query_type(<<"A">>) -> a;
+dns_query_type(<<"AAAA">>) -> aaaa;
+dns_query_type(<<"CNAME">>) -> cname;
+dns_query_type(<<"MX">>) -> mx;
+dns_query_type(<<"NS">>) -> ns;
+dns_query_type(<<"TXT">>) -> txt;
+dns_query_type(Value) when Value =:= a; Value =:= aaaa; Value =:= cname; Value =:= mx; Value =:= ns; Value =:= txt -> Value;
+dns_query_type(_) -> invalid(<<"query_type">>, <<"supported DNS query types are A, AAAA, CNAME, MX, NS, and TXT">>).
 
 secret(undefined, Key, Previous) -> maps:get(Key, Previous, <<>>);
 secret(<<"********">>, Key, Previous) -> maps:get(Key, Previous, <<>>);
@@ -223,10 +254,14 @@ monitor_type(http) -> http;
 monitor_type(<<"tls_cert">>) -> tls_cert;
 monitor_type(<<"tls">>) -> tls_cert;
 monitor_type(tls_cert) -> tls_cert;
+monitor_type(<<"tcp">>) -> tcp;
+monitor_type(tcp) -> tcp;
+monitor_type(<<"dns">>) -> dns;
+monitor_type(dns) -> dns;
 monitor_type(<<"leveilleur_node">>) -> leveilleur_node;
 monitor_type(<<"leveilleur">>) -> leveilleur_node;
 monitor_type(leveilleur_node) -> leveilleur_node;
-monitor_type(_) -> invalid(<<"type">>, <<"supported types are http, tls_cert, and leveilleur_node">>).
+monitor_type(_) -> invalid(<<"type">>, <<"supported types are http, tls_cert, tcp, dns, and leveilleur_node">>).
 
 medium(<<"email">>) -> email;
 medium(email) -> email;
