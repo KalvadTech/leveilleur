@@ -425,3 +425,15 @@ textarea { resize: vertical; width: 100%; font-family: "Noto Sans Mono", "JetBra
 .notification-source { max-height: 480px; padding: 14px; border: 1px solid var(--border); background: #101010; color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; font-size: 11px; line-height: 1.6; }
 .notification-preview details { margin: 12px 0; }
 .notification-preview summary { cursor: pointer; color: var(--text-soft); }
+.live-error { position: fixed; top: 80px; right: 20px; z-index: 100; display: flex; align-items: center; gap: 12px; max-width: 620px; padding: 14px 16px; border: 1px solid var(--down-border); border-left: 3px solid var(--down); background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.live-error[hidden] { display: none; }
+.live-error-message { flex: 1; line-height: 1.5; }
+.live-error .button, .live-error .link-button { flex-shrink: 0; }
+.error-page { display: grid; min-height: 100vh; place-items: center; padding: 24px; }
+.error-panel { width: min(620px, 100%); padding: 28px; border: 1px solid var(--down-border); border-top: 3px solid var(--down); background: var(--surface); }
+.error-panel h1 { margin: 12px 0; }
+.error-code { display: inline-block; padding: 5px 8px; border: 1px solid var(--down-border); color: var(--down); font-weight: 700; }
+.error-panel .form-actions { display: flex; gap: 10px; margin-top: 24px; }
+@media (max-width: 680px) {
+  .live-error { top: 72px; right: 14px; left: 14px; flex-wrap: wrap; }
+}

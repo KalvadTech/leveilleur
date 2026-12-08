@@ -21,8 +21,9 @@ data(StreamID, IsFin, Data, #{next := Next0} = State) ->
     {Commands, Next} = cowboy_stream:data(StreamID, IsFin, Data, Next0),
     {Commands, State#{next => Next}}.
 
-info(StreamID, {response, Status, _, _} = Info, #{next := Next0} = State) ->
-    {Commands, Next} = cowboy_stream:info(StreamID, Info, Next0),
+info(StreamID, {response, Status, Headers, Body}, #{next := Next0} = State) ->
+    {NewStatus, NewHeaders, NewBody} = leveilleur_error_page:response(Status, Headers, Body, maps:get(request_id, State)),
+    {Commands, Next} = cowboy_stream:info(StreamID, {response, NewStatus, NewHeaders, NewBody}, Next0),
     {Commands, State#{next => Next, status => status_integer(Status)}};
 info(StreamID, {headers, Status, _} = Info, #{next := Next0} = State) ->
     {Commands, Next} = cowboy_stream:info(StreamID, Info, Next0),
@@ -45,6 +46,9 @@ terminate(StreamID, Reason, #{next := Next} = State) ->
     log_access(State),
     ok.
 
+early_error(StreamID, Reason, PartialReq, {response, Status, Headers, Body}, Opts) ->
+    {NewStatus, NewHeaders, NewBody} = leveilleur_error_page:response(Status, Headers, Body, leveilleur_util:token(6)),
+    cowboy_stream:early_error(StreamID, Reason, PartialReq, {response, NewStatus, NewHeaders, NewBody}, Opts);
 early_error(StreamID, Reason, PartialReq, Resp, Opts) ->
     cowboy_stream:early_error(StreamID, Reason, PartialReq, Resp, Opts).
 
