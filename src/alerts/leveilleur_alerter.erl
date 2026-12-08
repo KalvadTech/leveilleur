@@ -86,7 +86,9 @@ next_state(_Rule, Previous, Status, false, _Now) ->
     {Previous#alert_state{status = Status, failure_count = 0, active = false}, Action}.
 
 dispatch(Channel, Monitor, Result, Rule, Action) ->
-    case Action =:= recovery andalso not Rule#alert_rule.notify_recovery of
+    Skip = (Action =:= recovery andalso not Rule#alert_rule.notify_recovery) orelse
+        leveilleur_maintenance:active(Monitor, element(2, Result#check_result.key)),
+    case Skip of
         true -> ok;
         false ->
             Event = #{

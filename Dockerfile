@@ -24,6 +24,7 @@ RUN apk add --no-cache \
     liblksctp=1.0.19-r5 \
     ncurses-libs=6.6_p20260516-r0 \
     openssl=3.5.10-r0 \
+    tzdata=2026f-r0 \
     && addgroup -S leveilleur \
     && adduser -S -G leveilleur -h /opt/leveilleur leveilleur \
     && mkdir -p /data \

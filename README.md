@@ -11,6 +11,7 @@ Le Veilleur is a self-hosted uptime monitor written in pure Erlang/OTP. It runs 
 - REST API and MCP on the same Cowboy listener.
 - Mnesia for configuration and 24h of results, Parquet for older results.
 - Email, ntfy, and webhook alerts with thresholds, recovery, and repeat rules.
+- Recurring maintenance windows with monitor/project scope and IANA timezones.
 - Sentry error reporting with sanitized events.
 - Small non-root Docker image with a health check.
 
@@ -75,6 +76,7 @@ An admin key can also include the `admin` scope. API keys are shown once. Only h
 - `/admin/monitors/:id/edit`: edit a monitor.
 - `/admin/projects`: project administration.
 - `/admin/alert-channels`: alert channels.
+- `/admin/maintenance`: maintenance windows.
 - `/admin/settings`: OIDC, local users, API keys, Sentry, and other settings.
 - `/api/v1/*`: REST API.
 - `/mcp`: MCP endpoint.
@@ -156,6 +158,10 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
 ```
 
 MCP requires a write-scoped credential. Read-only keys can use REST read endpoints. MCP cannot access OIDC settings, bootstrap tokens, API keys, SMTP defaults, retention settings, or Sentry settings.
+
+## Maintenance windows
+
+Maintenance windows keep checks and history running but suppress notifications. They support monitor or project scope, weekdays, overnight time ranges, and IANA timezones such as `Europe/Paris`. Manage them in **Admin > Maintenance** or through `/api/v1/maintenance-windows`.
 
 ## Storage
 

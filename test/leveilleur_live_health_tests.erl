@@ -108,6 +108,7 @@ setup() ->
         {monitor_status, set, record_info(fields, monitor_status)},
         {alert_channel, set, record_info(fields, alert_channel)},
         {alert_rule, set, record_info(fields, alert_rule)},
+        {maintenance_window, set, record_info(fields, maintenance_window)},
         {settings, set, record_info(fields, settings)},
         {api_key, set, record_info(fields, api_key)},
         {user, set, record_info(fields, user)}

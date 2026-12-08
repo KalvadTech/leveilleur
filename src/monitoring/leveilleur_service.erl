@@ -30,6 +30,11 @@
     create_alert_rule/1,
     update_alert_rule/2,
     delete_alert_rule/1,
+    list_maintenance_windows/0,
+    get_maintenance_window/1,
+    create_maintenance_window/1,
+    update_maintenance_window/2,
+    delete_maintenance_window/1,
     status_summary/0,
     active_incidents/0,
     settings/0,
@@ -99,6 +104,16 @@ create_alert_rule(A1) -> leveilleur_alerts:create_alert_rule(A1).
 update_alert_rule(A1, A2) -> leveilleur_alerts:update_alert_rule(A1, A2).
 
 delete_alert_rule(A1) -> leveilleur_alerts:delete_alert_rule(A1).
+
+list_maintenance_windows() -> leveilleur_maintenance:list_maintenance_windows().
+
+get_maintenance_window(A1) -> leveilleur_maintenance:get_maintenance_window(A1).
+
+create_maintenance_window(A1) -> leveilleur_maintenance:create_maintenance_window(A1).
+
+update_maintenance_window(A1, A2) -> leveilleur_maintenance:update_maintenance_window(A1, A2).
+
+delete_maintenance_window(A1) -> leveilleur_maintenance:delete_maintenance_window(A1).
 
 status_summary() -> leveilleur_accounts:status_summary().
 

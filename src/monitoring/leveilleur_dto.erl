@@ -11,6 +11,7 @@
     channel/1,
     channel/2,
     rule/1,
+    maintenance_window/1,
     api_key/1,
     user/1,
     status/1,
@@ -92,6 +93,19 @@ rule(#alert_rule{} = Rule) ->
         <<"notify_recovery">> => Rule#alert_rule.notify_recovery,
         <<"repeat_every_ms">> => Rule#alert_rule.repeat_every_ms
     }.
+
+maintenance_window(#maintenance_window{} = Window) ->
+    #{
+        <<"id">> => Window#maintenance_window.id,
+        <<"target">> => maintenance_target(Window),
+        <<"weekdays">> => Window#maintenance_window.weekdays,
+        <<"start_minute">> => Window#maintenance_window.start_minute,
+        <<"end_minute">> => Window#maintenance_window.end_minute,
+        <<"timezone">> => Window#maintenance_window.timezone
+    }.
+
+maintenance_target(#maintenance_window{monitor_id = Id}) when is_binary(Id) -> <<"monitor:", Id/binary>>;
+maintenance_target(#maintenance_window{project_slug = Slug}) -> <<"project:", Slug/binary>>.
 
 api_key(#api_key{} = Key) ->
     #{

@@ -32,6 +32,15 @@
     active = false,
     last_notification_ms = 0
 }).
+-record(maintenance_window, {
+    id,
+    monitor_id,
+    project_slug,
+    weekdays,
+    start_minute,
+    end_minute,
+    timezone
+}).
 -record(api_key, {id, name, hash, scopes, created_at}).
 -record(user, {sub, email, name, picture, role = user, created_at, last_login}).
 -record(local_user, {username, password_hash}).

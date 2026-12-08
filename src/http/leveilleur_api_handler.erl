@@ -101,6 +101,18 @@ route([<<"alert-rules">>, Id], Method, Input, _Req) ->
         <<"DELETE">> -> no_content(leveilleur_service:delete_alert_rule(Id));
         _ -> {error, method_not_allowed}
     end;
+route([<<"maintenance-windows">>], <<"GET">>, _Input, _Req) ->
+    data([leveilleur_dto:maintenance_window(W) || W <- leveilleur_service:list_maintenance_windows()]);
+route([<<"maintenance-windows">>], <<"POST">>, Input, _Req) ->
+    service(leveilleur_service:create_maintenance_window(Input), fun leveilleur_dto:maintenance_window/1, 201);
+route([<<"maintenance-windows">>, Id], Method, Input, _Req) ->
+    case Method of
+        <<"GET">> -> service(leveilleur_service:get_maintenance_window(Id), fun leveilleur_dto:maintenance_window/1, 200);
+        <<"PUT">> -> service(leveilleur_service:update_maintenance_window(Id, Input), fun leveilleur_dto:maintenance_window/1, 200);
+        <<"PATCH">> -> service(leveilleur_service:update_maintenance_window(Id, Input), fun leveilleur_dto:maintenance_window/1, 200);
+        <<"DELETE">> -> no_content(leveilleur_service:delete_maintenance_window(Id));
+        _ -> {error, method_not_allowed}
+    end;
 route([<<"settings">>], <<"GET">>, _Input, _Req) ->
     data(leveilleur_dto:settings(leveilleur_service:settings()));
 route([<<"settings">>, Key], <<"GET">>, _Input, _Req) ->
