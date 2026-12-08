@@ -17,12 +17,16 @@ read_file(Path) ->
     end.
 
 read(<<"PAR1", Body/binary>>) ->
-    <<MetadataSize:32/little>> = binary:part(Body, byte_size(Body) - 8, 4),
-    MetadataOffset = byte_size(Body) - 8 - MetadataSize,
-    Metadata = binary:part(Body, MetadataOffset, MetadataSize),
-    {FileMetadata, <<>>} = read_struct(Metadata, 'fileMetaData'),
-    {Rows, _Rest} = read_row_groups(FileMetadata#fileMetaData.row_groups, Body, []),
-    {ok, [row_to_result(Row) || Row <- Rows]};
+    try
+        <<MetadataSize:32/little>> = binary:part(Body, byte_size(Body) - 8, 4),
+        MetadataOffset = byte_size(Body) - 8 - MetadataSize,
+        Metadata = binary:part(Body, MetadataOffset, MetadataSize),
+        {FileMetadata, <<>>} = read_struct(Metadata, 'fileMetaData'),
+        {Rows, _Rest} = read_row_groups(FileMetadata#fileMetaData.row_groups, Body, []),
+        {ok, [row_to_result(Row) || Row <- Rows]}
+    catch
+        Class:Reason -> {error, {invalid_parquet, {Class, Reason}}}
+    end;
 read(_) ->
     {error, invalid_parquet}.
 
@@ -91,13 +95,49 @@ read_plain_values(Type, Bin, Count, Acc) ->
 read_value(2, <<Value:64/little-signed, Rest/binary>>) -> {Value, Rest};
 read_value(6, <<Size:32/little, Value:Size/binary, Rest/binary>>) -> {Value, Rest}.
 
-read_rle_values(BitWidth, Bin, Count, Acc) ->
-    read_rle_state(parquer_rle_bp_hybrid_decoder:new(BitWidth, Bin), Count, Acc).
+read_rle_values(0, _Bin, Count, _Acc) -> lists:duplicate(Count, 0);
+read_rle_values(BitWidth, Bin, Count, _Acc) ->
+    {Values, _Rest} = read_rle_run(BitWidth, Bin, Count, []),
+    Values.
 
-read_rle_state(_State, 0, Acc) -> lists:reverse(Acc);
-read_rle_state(State, Count, Acc) ->
-    {Value, Next} = parquer_rle_bp_hybrid_decoder:read(State),
-    read_rle_state(Next, Count - 1, [Value | Acc]).
+read_rle_run(_BitWidth, Bin, 0, Acc) -> {lists:reverse(Acc), Bin};
+read_rle_run(BitWidth, Bin, Count, Acc) ->
+    {Header, Rest} = read_varint(Bin, 0, 0),
+    case Header band 1 of
+        0 ->
+            RunLength = Header bsr 1,
+            true = RunLength > 0,
+            BytesWidth = (BitWidth + 7) div 8,
+            <<Value:(BytesWidth * 8)/little-unsigned, Next/binary>> = Rest,
+            Take = min(RunLength, Count),
+            read_rle_run(BitWidth, Next, Count - Take, lists:duplicate(Take, Value) ++ Acc);
+        1 ->
+            GroupCount = Header bsr 1,
+            true = GroupCount > 0,
+            {Packed, Next} = read_packed_groups(BitWidth, Rest, GroupCount, []),
+            Take = min(length(Packed), Count),
+            {Values, _Padding} = lists:split(Take, Packed),
+            read_rle_run(BitWidth, Next, Count - Take, lists:reverse(Values, Acc))
+    end.
+
+read_varint(<<Byte, Rest/binary>>, Shift, Acc) when Shift =< 35 ->
+    Value = Acc bor ((Byte band 16#7f) bsl Shift),
+    case Byte band 16#80 of
+        0 -> {Value, Rest};
+        _ -> read_varint(Rest, Shift + 7, Value)
+    end;
+read_varint(_Bin, _Shift, _Acc) ->
+    erlang:error(invalid_rle_header).
+
+read_packed_groups(_BitWidth, Bin, 0, Acc) -> {lists:reverse(Acc), Bin};
+read_packed_groups(BitWidth, Bin, GroupCount, Acc) ->
+    <<Int:(BitWidth * 8)/little-unsigned, Rest/binary>> = Bin,
+    Values = unpack8values(Int, BitWidth),
+    read_packed_groups(BitWidth, Rest, GroupCount - 1, lists:reverse(Values, Acc)).
+
+unpack8values(Int, BitWidth) ->
+    Mask = (1 bsl BitWidth) - 1,
+    [((Int bsr (Index * BitWidth)) band Mask) || Index <- lists:seq(0, 7)].
 
 columns_to_rows([{Path, Values} | Rest]) ->
     Rows = [#{Path => Value} || Value <- Values],

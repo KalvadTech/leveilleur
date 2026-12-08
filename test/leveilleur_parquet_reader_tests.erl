@@ -7,7 +7,9 @@
 parquet_reader_test_() ->
     [
         {"dictionary encoded round trip", fun dictionary_round_trip/0},
-        {"plain encoded round trip", fun plain_round_trip/0}
+        {"plain encoded round trip", fun plain_round_trip/0},
+        {"dictionary runs with multi-byte headers", fun long_dictionary_runs/0},
+        {"truncated files return an error", fun truncated_file/0}
     ].
 
 dictionary_round_trip() ->
@@ -22,10 +24,28 @@ plain_round_trip() ->
         leveilleur_parquet_reader:read(file_with_dictionary(false))
     ).
 
+long_dictionary_runs() ->
+    Records = [
+        #{
+            <<"monitor_id">> => <<"api">>,
+            <<"timestamp_ms">> => Timestamp,
+            <<"status">> => <<"up">>,
+            <<"latency_ms">> => 12,
+            <<"reason">> => <<"ok">>,
+            <<"metrics_json">> => <<"{}">>
+        }
+     || Timestamp <- lists:seq(1, 1000)
+    ],
+    {ok, Results} = leveilleur_parquet_reader:read(file_with_dictionary(true, Records)),
+    ?assertEqual(1000, length(Results)),
+    ?assert(lists:all(fun(#check_result{status = Status}) -> Status =:= up end, Results)).
+
+truncated_file() ->
+    Binary = file_with_dictionary(true),
+    Truncated = binary:part(Binary, 0, byte_size(Binary) - 10),
+    ?assertMatch({error, {invalid_parquet, _}}, leveilleur_parquet_reader:read(Truncated)).
+
 file_with_dictionary(Enabled) ->
-    Writer0 = parquer_writer:new(schema(), #{
-        default_compression => {zstd, #{}}, enable_dictionary => Enabled
-    }),
     Records = [
         #{
             <<"monitor_id">> => <<"api">>,
@@ -44,6 +64,12 @@ file_with_dictionary(Enabled) ->
             <<"metrics_json">> => <<"{\"status_code\":500}">>
         }
     ],
+    file_with_dictionary(Enabled, Records).
+
+file_with_dictionary(Enabled, Records) ->
+    Writer0 = parquer_writer:new(schema(), #{
+        default_compression => {zstd, #{}}, enable_dictionary => Enabled
+    }),
     {IOData1, Writer1} = parquer_writer:write_many(Writer0, Records),
     {IOData2, _Metadata} = parquer_writer:close(Writer1),
     iolist_to_binary([IOData1, IOData2]).
