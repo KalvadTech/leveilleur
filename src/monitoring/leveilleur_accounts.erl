@@ -147,7 +147,7 @@ update_user_role(Sub, RoleInput) ->
                 Admins = [U || U <- list_users(), U#user.role =:= admin],
                 case Admins of
                     [_, _ | _] ->
-                        Updated = Existing#user{role = user},
+                        Updated = Existing#user{role = user, role_source = manual},
                         ok = leveilleur_store:write(Updated),
                         ok = notify_change(),
                         arizona_pubsub:broadcast(leveilleur_auth, {role_changed, Sub}),
@@ -155,7 +155,7 @@ update_user_role(Sub, RoleInput) ->
                     _ -> {error, {in_use, <<"the last admin cannot be demoted">>}}
                 end;
             {ok, Existing} ->
-                Updated = Existing#user{role = Role},
+                Updated = Existing#user{role = Role, role_source = manual},
                 ok = leveilleur_store:write(Updated),
                 ok = notify_change(),
                 arizona_pubsub:broadcast(leveilleur_auth, {role_changed, Sub}),
@@ -208,11 +208,13 @@ normalize_oidc(Input) ->
     RedirectUri = optional_binary(leveilleur_util:get(redirect_uri, Input, maps:get(redirect_uri, Previous, <<>>))),
     AdminGroup = case leveilleur_util:get(admin_group, Input, maps:get(admin_group, Previous, <<>>)) of
         undefined -> <<>>;
-        Value -> string:trim(leveilleur_util:binary(Value))
+        Value when is_binary(Value) -> string:trim(Value);
+        _ -> erlang:throw({invalid, <<"admin_group">>, <<"must be text">>})
     end,
     Scopes = case leveilleur_util:get(scopes, Input, maps:get(scopes, Previous, [<<"openid">>, <<"profile">>, <<"email">>])) of
-        List when is_list(List) -> [leveilleur_util:binary(S) || S <- List];
-        Binary when is_binary(Binary) -> binary:split(Binary, <<" ">>, [global, trim_all])
+        List when is_list(List) -> [scope_value(S) || S <- List];
+        Binary when is_binary(Binary) -> binary:split(Binary, <<" ">>, [global, trim_all]);
+        _ -> erlang:throw({invalid, <<"scopes">>, <<"must be a space-separated list">>})
     end,
     #{
         issuer => Issuer,
@@ -249,6 +251,10 @@ smtp_key(tls) -> tls;
 smtp_key(<<"ssl">>) -> ssl;
 smtp_key(ssl) -> ssl;
 smtp_key(_) -> undefined.
+
+scope_value(Value) when is_binary(Value) -> Value;
+scope_value(Value) when is_atom(Value) -> leveilleur_util:binary(Value);
+scope_value(_) -> erlang:throw({invalid, <<"scopes">>, <<"must be a space-separated list">>}).
 
 optional_binary(Value) when is_binary(Value) -> Value;
 optional_binary(Value) -> leveilleur_util:binary(Value).

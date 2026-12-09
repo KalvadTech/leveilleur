@@ -91,23 +91,26 @@ ensure_user(Claims) ->
                 _ = mnesia:lock({table, user}, write),
                 case mnesia:read(user, Sub, write) of
                     [Existing] ->
+                        {Role, Source} = resolve_role(Claims, Existing),
                         Updated = Existing#user{
                             email = maps:get(<<"email">>, Claims, Existing#user.email),
                             name = maps:get(<<"name">>, Claims, Existing#user.name),
                             picture = maps:get(<<"picture">>, Claims, Existing#user.picture),
-                            role = group_role(Claims, Existing#user.role),
+                            role = Role,
+                            role_source = Source,
                             last_login = Now
                         },
                         ok = mnesia:write(Updated),
                         Updated;
                     [] ->
-                        BaseRole = case mnesia:all_keys(user) of [] -> admin; _ -> user end,
+                        {Role, Source} = new_role(Claims),
                         User = #user{
                             sub = Sub,
                             email = maps:get(<<"email">>, Claims, undefined),
                             name = maps:get(<<"name">>, Claims, Sub),
                             picture = maps:get(<<"picture">>, Claims, undefined),
-                            role = group_role(Claims, BaseRole),
+                            role = Role,
+                            role_source = Source,
                             created_at = Now,
                             last_login = Now
                         },
@@ -117,10 +120,36 @@ ensure_user(Claims) ->
             end)
     end.
 
-group_role(Claims, Fallback) ->
-    case leveilleur_oidc:admin_group_member(Claims) of
-        true -> admin;
-        false -> Fallback
+
+%% Role rules on login:
+%% - group members get admin, marked as group-derived
+%% - group-derived roles are recomputed and demoted when membership disappears
+%% - manual roles are never changed by group membership
+%% - the last admin is never demoted
+new_role(Claims) ->
+    BaseRole = case mnesia:all_keys(user) of [] -> admin; _ -> user end,
+    case {leveilleur_oidc:admin_group_member(Claims), BaseRole} of
+        {true, user} -> {admin, group};
+        _ -> {BaseRole, manual}
+    end.
+
+resolve_role(Claims, Existing) ->
+    Source = role_source(Existing),
+    case {leveilleur_oidc:admin_group_member(Claims), Existing#user.role, Source} of
+        {true, admin, Source} -> {admin, Source};
+        {true, user, _} -> {admin, group};
+        {false, admin, group} -> demote_role(Existing);
+        {false, Role, Source} -> {Role, Source}
+    end.
+
+role_source(#user{role_source = group}) -> group;
+role_source(#user{}) -> manual.
+
+demote_role(#user{sub = Sub}) ->
+    OtherAdmins = [U || U <- mnesia:match_object(user, #user{role = admin, _ = '_'}, write), U#user.sub =/= Sub],
+    case OtherAdmins of
+        [] -> {admin, manual};
+        _ -> {user, group}
     end.
 
 user_count() -> length(mnesia:dirty_all_keys(user)).

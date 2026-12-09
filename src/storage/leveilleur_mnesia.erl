@@ -44,6 +44,7 @@ init([]) ->
     ok = initialize_mnesia(),
     ok = create_tables(),
     ok = mnesia:wait_for_tables([Table || {Table, _, _} <- ?TABLES], 20000),
+    ok = upgrade_tables(),
     ok = create_indexes(),
     ok = defaults(),
     ok = maybe_bootstrap(),
@@ -117,6 +118,31 @@ create_tables() ->
             {aborted, Reason} -> erlang:error({mnesia_table, Table, Reason})
         end
     end, ?TABLES).
+
+%% Extends stored records after new fields are added to a record
+%% definition. Only trailing fields are supported.
+upgrade_tables() ->
+    lists:foreach(fun({Table, _, Attributes}) ->
+        case mnesia:table_info(Table, attributes) of
+            Attributes -> ok;
+            OldAttributes ->
+                {atomic, ok} = mnesia:transform_table(
+                    Table,
+                    fun(Record) -> extend_record(Record, OldAttributes, Attributes) end,
+                    Attributes
+                ),
+                ok
+        end
+    end, ?TABLES).
+
+extend_record(Record, OldAttributes, Attributes) ->
+    Added = length(Attributes) - length(OldAttributes),
+    case Added > 0 of
+        true ->
+            Values = tl(tuple_to_list(Record)) ++ lists:duplicate(Added, undefined),
+            list_to_tuple([element(1, Record) | Values]);
+        false -> erlang:error({record_upgrade_unsupported, element(1, Record)})
+    end.
 
 create_indexes() ->
     lists:foreach(fun({Table, Field}) ->

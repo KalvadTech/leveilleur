@@ -33,7 +33,9 @@
     last_notification_ms = 0
 }).
 -record(api_key, {id, name, hash, scopes, created_at}).
--record(user, {sub, email, name, picture, role = user, created_at, last_login}).
+-record(user, {
+    sub, email, name, picture, role = user, role_source = manual, created_at, last_login
+}).
 -record(local_user, {username, password_hash}).
 -record(login_attempt, {key, failures = 0, window_started = 0, locked_until = 0}).
 -record(session, {id, claims = #{}, csrf, expires_at}).
