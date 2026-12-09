@@ -206,6 +206,10 @@ normalize_oidc(Input) ->
     ClientId = required_binary(client_id, Input, Previous),
     ClientSecret = keep_secret(client_secret, Input, Previous),
     RedirectUri = optional_binary(leveilleur_util:get(redirect_uri, Input, maps:get(redirect_uri, Previous, <<>>))),
+    AdminGroup = case leveilleur_util:get(admin_group, Input, maps:get(admin_group, Previous, <<>>)) of
+        undefined -> <<>>;
+        Value -> string:trim(leveilleur_util:binary(Value))
+    end,
     Scopes = case leveilleur_util:get(scopes, Input, maps:get(scopes, Previous, [<<"openid">>, <<"profile">>, <<"email">>])) of
         List when is_list(List) -> [leveilleur_util:binary(S) || S <- List];
         Binary when is_binary(Binary) -> binary:split(Binary, <<" ">>, [global, trim_all])
@@ -215,6 +219,7 @@ normalize_oidc(Input) ->
         client_id => ClientId,
         client_secret => ClientSecret,
         redirect_uri => RedirectUri,
+        admin_group => AdminGroup,
         scopes => Scopes
     }.
 

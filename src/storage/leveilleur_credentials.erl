@@ -95,18 +95,19 @@ ensure_user(Claims) ->
                             email = maps:get(<<"email">>, Claims, Existing#user.email),
                             name = maps:get(<<"name">>, Claims, Existing#user.name),
                             picture = maps:get(<<"picture">>, Claims, Existing#user.picture),
+                            role = group_role(Claims, Existing#user.role),
                             last_login = Now
                         },
                         ok = mnesia:write(Updated),
                         Updated;
                     [] ->
-                        Role = case mnesia:all_keys(user) of [] -> admin; _ -> user end,
+                        BaseRole = case mnesia:all_keys(user) of [] -> admin; _ -> user end,
                         User = #user{
                             sub = Sub,
                             email = maps:get(<<"email">>, Claims, undefined),
                             name = maps:get(<<"name">>, Claims, Sub),
                             picture = maps:get(<<"picture">>, Claims, undefined),
-                            role = Role,
+                            role = group_role(Claims, BaseRole),
                             created_at = Now,
                             last_login = Now
                         },
@@ -114,6 +115,12 @@ ensure_user(Claims) ->
                         User
                 end
             end)
+    end.
+
+group_role(Claims, Fallback) ->
+    case leveilleur_oidc:admin_group_member(Claims) of
+        true -> admin;
+        false -> Fallback
     end.
 
 user_count() -> length(mnesia:dirty_all_keys(user)).

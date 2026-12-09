@@ -4,7 +4,7 @@
 -include_lib("oidcc/include/oidcc_token.hrl").
 -include_lib("oidcc/include/oidcc_token_introspection.hrl").
 
--export([configured/0, reload/0, authorization_url/2, callback/3, validate_token/1]).
+-export([configured/0, reload/0, authorization_url/2, callback/3, validate_token/1, admin_group_member/1]).
 
 configured() ->
     case leveilleur_store:setting(oidc, undefined) of
@@ -129,5 +129,17 @@ public_claims(Claims) ->
         <<"email">>,
         <<"name">>,
         <<"picture">>,
-        <<"preferred_username">>
+        <<"preferred_username">>,
+        <<"groups">>
     ], Claims).
+
+admin_group_member(Claims) ->
+    case leveilleur_store:setting(oidc, #{}) of
+        #{admin_group := Group} when is_binary(Group), Group =/= <<>> ->
+            case maps:get(<<"groups">>, Claims, []) of
+                List when is_list(List) ->
+                    lists:member(Group, [leveilleur_util:binary(G) || G <- List, is_binary(G) orelse is_list(G)]);
+                _ -> false
+            end;
+        _ -> false
+    end.

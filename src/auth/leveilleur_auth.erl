@@ -87,10 +87,14 @@ oidc_scopes(Claims) ->
     case maps:get(<<"sub">>, Claims, undefined) of
         undefined -> [read];
         Sub ->
-            case leveilleur_store:read(user, Sub) of
+            Scopes = case leveilleur_store:read(user, Sub) of
                 {ok, #user{role = admin}} -> [read, write, admin];
-                _ -> [read]
-            end
+                _ -> case leveilleur_oidc:admin_group_member(Claims) of
+                    true -> [read, write, admin];
+                    false -> [read]
+                end
+            end,
+            Scopes
     end.
 
 current_role(#session{claims = Claims} = Session) ->
