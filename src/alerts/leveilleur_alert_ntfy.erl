@@ -9,6 +9,7 @@ send(Config, Event) ->
     Title = leveilleur_alert_template:title(Event),
     Body = leveilleur_alert_template:markdown(Event),
     Headers0 = [
+        {"user-agent", binary_to_list(leveilleur_util:user_agent())},
         {"Title", binary_to_list(Title)},
         {"Priority", binary_to_list(leveilleur_util:binary(maps:get(priority, Config, <<"default">>)))},
         {"Tags", binary_to_list(maps:get(tags, Config, <<"chart_with_upwards_trend">>))}
