@@ -37,11 +37,7 @@ request(_Method, Url, Headers, _Config) ->
 request_headers(Headers) ->
     Configured = [{binary_to_list(leveilleur_util:binary(K)), binary_to_list(leveilleur_util:binary(V))}
      || {K, V} <- maps:to_list(Headers)],
-    HasUserAgent = lists:any(fun({K, _}) -> string:lowercase(K) =:= "user-agent" end, Configured),
-    case HasUserAgent of
-        true -> Configured;
-        false -> [{"user-agent", binary_to_list(leveilleur_util:user_agent())} | Configured]
-    end.
+    leveilleur_util:with_user_agent(Configured).
 
 validate_response(StatusCode, Body, Metrics, Config) ->
     Expected = maps:get(expected_status, Config, 200),

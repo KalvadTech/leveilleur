@@ -10,7 +10,7 @@ check(Config, TimeoutMs) ->
     Headers = [
         {"authorization", "Bearer " ++ binary_to_list(Token)},
         {"accept", "application/json"},
-        {"user-agent", binary_to_list(leveilleur_util:user_agent())}
+        leveilleur_util:user_agent_header()
     ],
     HttpOptions = [{timeout, TimeoutMs}, {connect_timeout, min(TimeoutMs, 10000)}, {ssl, leveilleur_probe:ssl_options()}],
     Options = [{body_format, binary}],

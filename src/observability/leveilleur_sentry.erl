@@ -87,7 +87,7 @@ deliver(Event, Config) ->
         {Endpoint, Auth} = endpoint(maps:get(dsn, Config)),
         Headers = [
             {"x-sentry-auth", binary_to_list(Auth)},
-            {"user-agent", binary_to_list(leveilleur_util:user_agent())}
+            leveilleur_util:user_agent_header()
         ],
         HttpOptions = [
             {timeout, 5000},
