@@ -156,6 +156,7 @@ create_indexes() ->
 defaults() ->
     ok = put_default(retention_hours, 24),
     ok = put_default(wallboard_public, false),
+    ok = put_default(public_url, default_public_url()),
     ok = put_default(sentry, default_sentry()),
     case read(project, <<"default">>) of
         {ok, _} -> ok;
@@ -163,6 +164,10 @@ defaults() ->
             ok = write(#project{slug = <<"default">>, name = <<"Default">>, public = false}),
             ok
     end.
+
+default_public_url() ->
+    Value = leveilleur_util:binary(os:getenv("PUBLIC_URL", "")),
+    leveilleur_validate:public_url(Value).
 
 default_sentry() ->
     #{

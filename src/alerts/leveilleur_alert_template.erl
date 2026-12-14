@@ -25,14 +25,16 @@ text(Event) ->
         <<"Status: ">>, status_label(maps:get(status, Event, up)), <<"\n">>,
         <<"Latency: ">>, latency(Event), <<"\n">>,
         <<"Checked at: ">>, checked_at(Event), <<"\n">>,
-        <<"Monitor ID: ">>, monitor_id(Event), <<"\n\n">>,
+        <<"Monitor ID: ">>, monitor_id(Event), <<"\n">>,
+        text_link(Event), <<"\n">>,
         <<"Sent by Le Veilleur">>
     ]).
 
 markdown(Event) ->
     Plain = text(Event),
     Title = title(Event),
-    Rest = binary:part(Plain, byte_size(Title), byte_size(Plain) - byte_size(Title)),
+    Rest0 = binary:part(Plain, byte_size(Title), byte_size(Plain) - byte_size(Title)),
+    Rest = markdown_link(Event, Rest0),
     iolist_to_binary([
         <<"**">>, Title, <<"**">>,
         binary:replace(Rest, <<"Details\n">>, <<"**Details**\n">>)
@@ -56,10 +58,40 @@ html(Event) ->
         detail_row(<<"Latency">>, latency(Event)),
         detail_row(<<"Checked at">>, checked_at(Event)),
         detail_row(<<"Monitor ID">>, monitor_id(Event)),
+        html_link(Event),
         "</td></tr><tr><td style=\"padding:18px 24px;border-top:1px solid #e4e4e4;font-size:12px;line-height:18px;color:#717171;\">",
         "This is an automated message from Le Veilleur.",
         "</td></tr></table></td></tr></table></body></html>"
     ]).
+
+text_link(Event) ->
+    case maps:get(url, Event, undefined) of
+        undefined -> <<>>;
+        Url -> [link_label(Event), <<": ">>, Url, <<"\n">>]
+    end.
+
+markdown_link(Event, Rest) ->
+    case maps:get(url, Event, undefined) of
+        undefined -> Rest;
+        Url ->
+            Label = link_label(Event),
+            Plain = iolist_to_binary([Label, <<": ">>, Url]),
+            Link = iolist_to_binary(["[", Label, "](", Url, ")"]),
+            binary:replace(Rest, Plain, Link)
+    end.
+
+html_link(Event) ->
+    case maps:get(url, Event, undefined) of
+        undefined -> <<>>;
+        Url -> [
+            "<div style=\"margin-top:18px;\"><a href=\"", html_escape(Url),
+            "\" style=\"color:#175cd3;font-size:14px;font-weight:700;\">",
+            link_label(Event), "</a></div>"
+        ]
+    end.
+
+link_label(#{kind := test}) -> <<"Open Le Veilleur">>;
+link_label(_) -> <<"View monitor">>.
 
 detail_row(Label, Value) ->
     iolist_to_binary([
@@ -115,8 +147,18 @@ alert_template_test_() ->
         {"alert title and text", fun alert_text/0},
         {"recovery presentation", fun recovery_text/0},
         {"HTML escapes dynamic values", fun escaped_html/0},
-        {"test event has complete details", fun test_event/0}
+        {"test event has complete details", fun test_event/0},
+        {"notification links", fun notification_links/0}
     ].
+
+notification_links() ->
+    Url = <<"https://watch.example.com/monitors/monitor-1">>,
+    Event = (alert_event())#{url => Url},
+    ?assertNotEqual(nomatch, binary:match(text(Event), <<"View monitor: ", Url/binary>>)),
+    ?assertNotEqual(nomatch, binary:match(markdown(Event), <<"[View monitor](", Url/binary, ")">>)),
+    ?assertNotEqual(nomatch, binary:match(html(Event), <<"href=\"", Url/binary, "\"">>)),
+    TestEvent = #{kind => test, checked_at => 0, url => <<"https://watch.example.com">>},
+    ?assertNotEqual(nomatch, binary:match(text(TestEvent), <<"Open Le Veilleur: https://watch.example.com">>)).
 
 alert_text() ->
     Event = alert_event(),

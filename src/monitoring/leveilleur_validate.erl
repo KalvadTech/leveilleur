@@ -2,7 +2,7 @@
 
 -include("leveilleur.hrl").
 
--export([project/2, monitor/2, channel/2, rule/2, rule/3, scopes/1, slug/1, url/2]).
+-export([project/2, monitor/2, channel/2, rule/2, rule/3, scopes/1, slug/1, url/2, public_url/1]).
 
 project(Input, undefined) ->
     Slug = slug(required(<<"slug">>, maps:get(<<"slug">>, Input, undefined))),
@@ -119,6 +119,13 @@ url(Value, Field) when is_binary(Value) ->
         _:_ -> invalid(Field, <<"must be an absolute HTTP or HTTPS URL">>)
     end;
 url(_, Field) -> invalid(Field, <<"must be a URL string">>).
+
+public_url(Value) when is_binary(Value) ->
+    case string:trim(Value) of
+        <<>> -> <<>>;
+        Trimmed -> string:trim(url(Trimmed, <<"public_url">>), trailing, "/")
+    end;
+public_url(_) -> invalid(<<"public_url">>, <<"must be a URL string">>).
 
 monitor_config(http, Input, Previous) when is_map(Input) ->
     Expected = expected_status(value(expected_status, Input, 200)),

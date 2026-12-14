@@ -14,9 +14,13 @@ send(Config, Event) ->
         {"Priority", binary_to_list(leveilleur_util:binary(maps:get(priority, Config, <<"default">>)))},
         {"Tags", binary_to_list(maps:get(tags, Config, <<"chart_with_upwards_trend">>))}
     ],
+    Headers1 = case maps:get(url, Event, undefined) of
+        undefined -> Headers0;
+        ClickUrl -> [{"Click", binary_to_list(ClickUrl)} | Headers0]
+    end,
     Headers = case maps:get(token, Config, <<>>) of
-        <<>> -> Headers0;
-        Token -> [{"Authorization", "Bearer " ++ binary_to_list(Token)} | Headers0]
+        <<>> -> Headers1;
+        Token -> [{"Authorization", "Bearer " ++ binary_to_list(Token)} | Headers1]
     end,
     Request = {Url, Headers, "text/markdown; charset=utf-8", Body},
     HttpOptions = [{timeout, maps:get(timeout_ms, Config, 10000)}, {connect_timeout, 5000}, {ssl, leveilleur_probe:ssl_options()}],

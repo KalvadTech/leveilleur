@@ -129,6 +129,11 @@ settings(Bindings) ->
         {section, [{class, <<"panel">>}], [
             {h2, [], [<<"General">>]},
             {form, [{id, <<"general-form">>}, {class, <<"admin-stack">>}, {az_submit, arizona_js:push_event(<<"save_general">>)}], [
+                {'div', [{class, <<"field">>}], [
+                    {label, [{for, <<"setting-public-url">>}], [<<"Public URL">>]},
+                    {input, [{id, <<"setting-public-url">>}, {name, <<"public_url">>}, {type, <<"url">>}, {value, maps:get(public_url, ?get(settings), <<>>)}, {placeholder, <<"https://watch.example.com">>}]},
+                    {p, [{class, <<"muted">>}], [<<"Used for links in alert notifications.">>]}
+                ]},
                 ?stateless(leveilleur_admin_components, checkbox_field, #{id => <<"setting-wallboard-public">>, name => <<"wallboard_public">>, label => <<"Public wallboard">>, checked => maps:get(wallboard_public, ?get(settings), false)}),
                 {'div', [{class, <<"field narrow">>}], [
                     {label, [{for, <<"setting-retention">>}], [<<"Hot retention (hours)">>]},

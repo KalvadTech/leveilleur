@@ -119,11 +119,16 @@ authorized(<<"save_sentry">>, Payload, Bindings) ->
     Input = Payload#{<<"enabled">> => leveilleur_ui_form:checked(enabled, Payload)},
     finish(leveilleur_service:update_setting(sentry, Input), Bindings, <<"Sentry settings saved">>);
 authorized(<<"save_general">>, Payload, Bindings) ->
-    Public = leveilleur_ui_form:checked(wallboard_public, Payload),
-    case leveilleur_service:update_setting(wallboard_public, Public) of
+    PublicUrl = leveilleur_ui_form:text(public_url, Payload, <<>>),
+    case leveilleur_service:update_setting(public_url, PublicUrl) of
         {ok, _} ->
-            Hours = leveilleur_ui_form:integer(retention_hours, Payload, 24),
-            finish(leveilleur_service:update_setting(retention_hours, Hours), Bindings, <<"General settings saved">>);
+            Public = leveilleur_ui_form:checked(wallboard_public, Payload),
+            case leveilleur_service:update_setting(wallboard_public, Public) of
+                {ok, _} ->
+                    Hours = leveilleur_ui_form:integer(retention_hours, Payload, 24),
+                    finish(leveilleur_service:update_setting(retention_hours, Hours), Bindings, <<"General settings saved">>);
+                {error, Reason} -> failure(Bindings, Reason)
+            end;
         {error, Reason} -> failure(Bindings, Reason)
     end;
 authorized(<<"save_smtp">>, Payload, Bindings) ->

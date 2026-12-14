@@ -46,9 +46,17 @@ settings() ->
         smtp_defaults => leveilleur_store:setting(smtp_defaults, #{}),
         sentry => leveilleur_store:setting(sentry, #{}),
         wallboard_public => leveilleur_store:setting(wallboard_public, false),
+        public_url => leveilleur_store:setting(public_url, <<>>),
         retention_hours => leveilleur_store:setting(retention_hours, 24)
     }.
 
+update_setting(public_url, Value) ->
+    attempt(fun() ->
+        Url = leveilleur_validate:public_url(Value),
+        ok = leveilleur_store:put_setting(public_url, Url),
+        ok = notify_change(),
+        {ok, Url}
+    end);
 update_setting(sentry, Value) when is_map(Value) ->
     attempt(fun() ->
         Previous = leveilleur_store:setting(sentry, #{}),

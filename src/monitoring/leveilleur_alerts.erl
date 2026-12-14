@@ -62,7 +62,8 @@ preview_alert_channel(Id, KindInput, MonitorId) ->
     case get_alert_channel(Id) of
         {ok, Channel} ->
             case preview_event(KindInput, MonitorId) of
-                {ok, Event} ->
+                {ok, PreviewEvent} ->
+                    Event = leveilleur_alert_channel:with_public_url(PreviewEvent),
                     {ok, #{
                         <<"channel_name">> => Channel#alert_channel.name,
                         <<"medium">> => leveilleur_util:binary(Channel#alert_channel.medium),

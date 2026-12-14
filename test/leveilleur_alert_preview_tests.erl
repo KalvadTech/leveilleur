@@ -9,6 +9,7 @@ alert_preview_test_() ->
         {inorder, [
             {"email alert and recovery previews", fun email_preview/0},
             {"ntfy and webhook previews", fun text_previews/0},
+            {"ntfy delivery includes click link", fun ntfy_click_link/0},
             {"test preview needs no monitor", fun test_preview/0},
             {"preview validation", fun validation/0},
             {"Arizona preview templates", fun templates/0}
@@ -23,6 +24,19 @@ email_preview() ->
     ?assertNotEqual(
         nomatch, binary:match(maps:get(<<"text">>, Preview), <<"connection refused <primary>">>)
     ),
+    ?assertNotEqual(
+        nomatch,
+        binary:match(
+            maps:get(<<"text">>, Preview),
+            <<"View monitor: https://watch.example.com/monitors/web">>
+        )
+    ),
+    ?assertNotEqual(
+        nomatch,
+        binary:match(
+            maps:get(<<"html">>, Preview), <<"href=\"https://watch.example.com/monitors/web\"">>
+        )
+    ),
     {ok, Recovery} = leveilleur_alerts:preview_alert_channel(
         <<"email">>, <<"recovery">>, <<"web">>
     ),
@@ -34,14 +48,73 @@ text_previews() ->
     ?assertNotEqual(
         nomatch, binary:match(maps:get(<<"markdown">>, Ntfy), <<"**DOWN: Billing <API>**">>)
     ),
+    ?assertNotEqual(
+        nomatch,
+        binary:match(
+            maps:get(<<"markdown">>, Ntfy),
+            <<"[View monitor](https://watch.example.com/monitors/web)">>
+        )
+    ),
     {ok, Webhook} = leveilleur_alerts:preview_alert_channel(<<"webhook">>, alert, <<"web">>),
     Json = maps:get(<<"json">>, Webhook),
     ?assertNotEqual(nomatch, binary:match(Json, <<"\"kind\":\"alert\"">>)),
-    ?assertNotEqual(nomatch, binary:match(Json, <<"\"monitor_id\":\"web\"">>)).
+    ?assertNotEqual(nomatch, binary:match(Json, <<"\"monitor_id\":\"web\"">>)),
+    ?assertNotEqual(
+        nomatch, binary:match(Json, <<"\"url\":\"https://watch.example.com/monitors/web\"">>)
+    ).
+
+ntfy_click_link() ->
+    {ok, Started} = application:ensure_all_started(inets),
+    {ok, Listener} = gen_tcp:listen(0, [
+        binary, {packet, raw}, {active, false}, {ip, {127, 0, 0, 1}}
+    ]),
+    {ok, {_, Port}} = inet:sockname(Listener),
+    Parent = self(),
+    Server = spawn(fun() ->
+        {ok, Socket} = gen_tcp:accept(Listener, 5000),
+        Request = receive_headers(Socket, <<>>),
+        ok = gen_tcp:send(
+            Socket, <<"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n">>
+        ),
+        Parent ! {ntfy_request, self(), Request},
+        ok = gen_tcp:close(Socket),
+        ok = gen_tcp:close(Listener)
+    end),
+    try
+        Url = <<"http://127.0.0.1:", (integer_to_binary(Port))/binary, "/notify">>,
+        ok = leveilleur_alert_channel:send(ntfy, #{url => Url}, #{kind => test, checked_at => 0}),
+        Request =
+            receive
+                {ntfy_request, Server, Value} -> Value
+            after 5000 -> erlang:error(ntfy_request_timeout)
+            end,
+        ?assertNotEqual(
+            nomatch,
+            binary:match(string:lowercase(Request), <<"click: https://watch.example.com">>)
+        )
+    after
+        _ = gen_tcp:close(Listener),
+        lists:foreach(fun application:stop/1, lists:reverse(Started))
+    end.
+
+receive_headers(Socket, Acc) ->
+    case binary:match(Acc, <<"\r\n\r\n">>) of
+        {_, _} ->
+            Acc;
+        nomatch ->
+            {ok, Chunk} = gen_tcp:recv(Socket, 0, 5000),
+            receive_headers(Socket, <<Acc/binary, Chunk/binary>>)
+    end.
 
 test_preview() ->
     {ok, Preview} = leveilleur_alerts:preview_alert_channel(<<"ntfy">>, test, <<"missing">>),
-    ?assertEqual(<<"TEST NOTIFICATION: Le Veilleur">>, maps:get(<<"title">>, Preview)).
+    ?assertEqual(<<"TEST NOTIFICATION: Le Veilleur">>, maps:get(<<"title">>, Preview)),
+    ?assertNotEqual(
+        nomatch,
+        binary:match(
+            maps:get(<<"text">>, Preview), <<"Open Le Veilleur: https://watch.example.com">>
+        )
+    ).
 
 validation() ->
     ?assertEqual(
@@ -54,6 +127,15 @@ validation() ->
     ?assertMatch(
         {error, {invalid, <<"kind">>, _}},
         leveilleur_alerts:preview_alert_channel(<<"email">>, unknown, <<"web">>)
+    ),
+    ?assertEqual(<<>>, leveilleur_validate:public_url(<<" ">>)),
+    ?assertEqual(
+        <<"https://watch.example.com/status">>,
+        leveilleur_validate:public_url(<<" https://watch.example.com/status/ ">>)
+    ),
+    ?assertThrow(
+        {invalid, <<"public_url">>, _},
+        leveilleur_validate:public_url(<<"file:///tmp/leveilleur">>)
     ).
 
 templates() ->
@@ -100,6 +182,7 @@ setup() ->
     {ok, _} = application:ensure_all_started(mnesia),
     Tables = [
         {alert_channel, set, record_info(fields, alert_channel)},
+        {settings, set, record_info(fields, settings)},
         {monitor, set, record_info(fields, monitor)},
         {monitor_status, set, record_info(fields, monitor_status)}
     ],
@@ -114,6 +197,7 @@ setup() ->
         Tables
     ),
     ok = mnesia:wait_for_tables([Table || {Table, _, _} <- Tables], 5000),
+    ok = mnesia:dirty_write(#settings{key = public_url, value = <<"https://watch.example.com">>}),
     ok = mnesia:dirty_write(#alert_channel{
         id = <<"email">>,
         name = <<"Email ops">>,

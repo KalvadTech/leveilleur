@@ -61,6 +61,7 @@ PORT=9090 DATA_DIR="$PWD/_data" rebar3 shell
 ## Environment
 
 - `PORT`: HTTP port, default `8080`.
+- `PUBLIC_URL`: optional initial public URL used for notification links, for example `https://watch.example.com`.
 - `DATA_DIR`: persistent data directory, default `/data`.
 - `LOG_LEVEL`: `debug`, `info`, `notice`, `warning`, or `error`, default `info`.
 - `SENTRY_DSN`: optional initial Sentry DSN.
@@ -68,6 +69,8 @@ PORT=9090 DATA_DIR="$PWD/_data" rebar3 shell
 - `SENTRY_RELEASE`: initial release name, default `leveilleur@0.1.0`.
 
 Sentry and OIDC settings are stored in Mnesia after startup. Runtime application configuration is not read from YAML, TOML, or JSON files.
+
+Set the public URL in **Admin > Settings > General**. Alert and recovery notifications link to the monitor details page. Test notifications link to the public URL itself. Email, ntfy, and webhook previews include the same links. Leave it empty to omit notification links.
 
 ## CLI
 

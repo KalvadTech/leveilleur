@@ -100,6 +100,7 @@ settings() ->
                 enabled => true
             },
             wallboard_public => true,
+            public_url => <<"https://watch.example.com">>,
             retention_hours => 24,
             smtp_defaults => #{
                 relay => <<"smtp.example.com">>,
@@ -130,6 +131,8 @@ settings() ->
         <<"id=\"sentry-enabled\"">>,
         <<"Enable Sentry delivery">>,
         <<"id=\"setting-wallboard-public\"">>,
+        <<"id=\"setting-public-url\"">>,
+        <<"value=\"https://watch.example.com\"">>,
         <<"id=\"smtp-relay\"">>,
         <<"value=\"587\"">>,
         <<"ops@example.com">>,
