@@ -1,8 +1,17 @@
 -module(leveilleur_http).
+-behaviour(gen_server).
 
 -export([start_link/0, stop/0]).
+-export([init/1, handle_call/3, handle_cast/2, handle_info/2, terminate/2]).
 
 start_link() ->
+    gen_server:start_link({local, ?MODULE}, ?MODULE, [], []).
+
+init([]) ->
+    process_flag(trap_exit, true),
+    start_listener().
+
+start_listener() ->
     Dispatch = cowboy_router:compile([{'_', [
         {"/healthz", leveilleur_health_handler, []},
         {"/badges/projects/:id", leveilleur_badge_handler, #{kind => project}},
@@ -25,12 +34,26 @@ start_link() ->
         enable_connect_protocol => true
     },
     case cowboy:start_clear(leveilleur_http, [{port, leveilleur_util:port()}], ProtocolOptions) of
-        {ok, _Pid} = Ok ->
-            ok = arizona_cowboy_server:mount(leveilleur_http, #{routes => arizona_routes()}),
-            ok = leveilleur_oidc:reload(),
-            Ok;
-        {error, Reason} -> {error, Reason}
+        {ok, _Pid} ->
+            try
+                ok = arizona_cowboy_server:mount(leveilleur_http, #{routes => arizona_routes()}),
+                ok = leveilleur_oidc:reload(),
+                {ok, #{}}
+            catch
+                Class:Reason ->
+                    _ = cowboy:stop_listener(leveilleur_http),
+                    {stop, {listener_init, Class, Reason}}
+            end;
+        {error, Reason} -> {stop, Reason}
     end.
+
+handle_call(_Request, _From, State) -> {reply, ok, State}.
+handle_cast(_Request, State) -> {noreply, State}.
+handle_info(_Info, State) -> {noreply, State}.
+
+terminate(_Reason, _State) ->
+    _ = stop(),
+    ok.
 
 stop() ->
     _ = cowboy:stop_listener(leveilleur_http),
@@ -81,6 +104,11 @@ arizona_routes() ->
         {live, <<"/admin/settings">>, leveilleur_admin_view, #{
             layouts => Layout,
             bindings => #{id => <<"admin-settings">>, title => <<"Settings - Le Veilleur">>, tab => settings},
+            middlewares => [Extract]
+        }},
+        {live, <<"/admin/backups">>, leveilleur_admin_view, #{
+            layouts => Layout,
+            bindings => #{id => <<"admin-backups">>, title => <<"Backups - Le Veilleur">>, tab => backups},
             middlewares => [Extract]
         }},
         {live, <<"/admin/monitors/new">>, leveilleur_monitor_form_view, #{

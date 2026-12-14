@@ -16,6 +16,7 @@ Le Veilleur is a self-hosted uptime monitor written in pure Erlang/OTP. It runs 
 - Project health and uptime SVG badges.
 - Sentry error reporting with sanitized events.
 - Small non-root Docker image with a health check.
+- S3 backups with cron scheduling, retention, and WebUI restore.
 
 ## Run
 
@@ -129,6 +130,26 @@ Restore stops the application briefly, replaces Mnesia and history, and starts t
 
 To roll back a restore, run `backup create`, then restore the archive that was created before the change. The `pre-restore` directory is also a direct copy of the prior Mnesia and history data. Restore archives only on a compatible Le Veilleur version, and test the restore before an upgrade.
 
+### S3 backups from the WebUI
+
+Open **Admin > Backups** to configure an S3-compatible bucket. Set the endpoint, region, bucket, prefix, access keys, and optional session token. Enable path-style URLs for services that need them, such as many Garage and MinIO setups. Secret fields stay masked, and an empty secret field keeps the current value.
+
+The S3 principal needs `s3:ListBucket` on the bucket and `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` on the backup prefix. **Test Connection** checks list, write, and delete access with a small temporary object.
+
+Scheduled backups use a standard five-field cron expression in UTC:
+
+```text
+0 2 * * *       Daily at 02:00
+*/30 * * * *    Every 30 minutes
+0 3 * * * 0     Sundays at 03:00
+```
+
+The page shows the next run, last result, and remote archives. **Back Up Now** creates the same Mnesia and Parquet archive as the CLI, uploads it in chunks, and verifies its size and SHA-256 checksum. Remote retention runs after a successful upload and removes expired archives under the configured prefix only.
+
+To restore, select **Restore** beside an archive and confirm its object key. The application downloads and verifies the archive before stopping. The browser disconnects while Mnesia, Parquet history, and the HTTP listener restart, then reconnects to show the result. The current S3 connection, cron, and retention settings are preserved. The pre-restore directory is shown after a successful restore.
+
+Use a private bucket with encryption and versioning. Backups contain application data and stored credentials.
+
 ## Upgrade and rollback
 
 Create a backup and copy it to separate storage before an upgrade. Pull the new version, stop the old container, and start a new container with the same named volume. Do not run two containers on the same data volume at once, and do not delete the volume during the upgrade.
@@ -156,6 +177,7 @@ Keep the previous image tag and backup until health checks and monitor checks pa
 - `/admin/projects`: project administration.
 - `/admin/alert-channels`: alert channels.
 - `/admin/settings`: OIDC, local users, API keys, Sentry, and other settings.
+- `/admin/backups`: S3 settings, cron backups, retention, and restore.
 - `/badges/projects/:slug.svg`: project health badge. Add `?metric=uptime` for 24h uptime.
 - `/badges/monitors/:id.svg`: monitor health badge. Add `?metric=uptime` for 24h uptime.
 - `/api/v1/*`: REST API.

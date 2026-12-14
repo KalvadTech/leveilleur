@@ -12,6 +12,7 @@ round_trip() ->
     HistoryFile = filename:join([DataDir, "history", "date=2026-12-01", "checks.parquet"]),
     ok = filelib:ensure_dir(HistoryFile),
     ok = file:write_file(HistoryFile, <<"old parquet">>),
+    ok = leveilleur_store:put_setting(backup, #{endpoint => <<"from-archive">>}),
     {ok, Archive} = leveilleur_backup:create(),
     ?assert(filelib:is_file(Archive)),
     {ok, Names} = erl_tar:table(Archive, [compressed]),
@@ -20,20 +21,22 @@ round_trip() ->
     ?assert(lists:member("history/date=2026-12-01/checks.parquet", Names)),
     ok = mnesia:dirty_write(#project{slug = <<"after">>, name = <<"After backup">>}),
     ok = file:write_file(HistoryFile, <<"new parquet">>),
-    {ok, Safety} = leveilleur_backup:restore(Archive),
+    ok = leveilleur_store:put_setting(backup, #{endpoint => <<"current-instance">>}),
+    {ok, Safety} = leveilleur_backup:restore(Archive, #{preserve_settings => [backup]}),
     ?assert(filelib:is_dir(filename:join(Safety, "mnesia"))),
     ?assertEqual(
         <<"new parquet">>,
         read_file(filename:join(Safety, "history/date=2026-12-01/checks.parquet"))
     ),
     ok = mnesia:start(),
-    ok = mnesia:wait_for_tables([project], 5000),
+    ok = mnesia:wait_for_tables([project, settings], 5000),
     ?assertEqual([], mnesia:dirty_read(project, <<"after">>)),
     ?assertMatch(
         [#project{slug = <<"default">>, name = <<"Default">>}],
         mnesia:dirty_read(project, <<"default">>)
     ),
     ?assertEqual(<<"old parquet">>, read_file(HistoryFile)),
+    ?assertEqual(#{endpoint => <<"current-instance">>}, leveilleur_store:setting(backup, #{})),
     Invalid = filename:join(DataDir, "invalid.tar.gz"),
     ok = file:write_file(Invalid, <<"not a backup">>),
     ?assertMatch({error, {invalid_backup, _}}, leveilleur_backup:restore(Invalid)),
@@ -60,7 +63,12 @@ setup() ->
         {disc_copies, [node()]},
         {type, set}
     ]),
-    ok = mnesia:wait_for_tables([project], 5000),
+    {atomic, ok} = mnesia:create_table(settings, [
+        {attributes, record_info(fields, settings)},
+        {disc_copies, [node()]},
+        {type, set}
+    ]),
+    ok = mnesia:wait_for_tables([project, settings], 5000),
     ok = mnesia:dirty_write(#project{slug = <<"default">>, name = <<"Default">>}),
     {PreviousDir, PreviousDataDir, Dir}.
 

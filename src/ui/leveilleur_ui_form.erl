@@ -64,4 +64,12 @@ error_message({in_use, Message}) -> Message;
 error_message(not_found) -> <<"not found">>;
 error_message(unauthorized) -> <<"authentication required">>;
 error_message(forbidden) -> <<"forbidden">>;
+error_message(backup_unavailable) -> <<"backup service is unavailable">>;
+error_message(busy) -> <<"another backup operation is running">>;
+error_message({busy, Operation}) -> <<(leveilleur_util:binary(Operation))/binary, " operation is already running">>;
+error_message({s3, Status, StatusLine}) -> <<"S3 request failed: ", (integer_to_binary(Status))/binary, " ", (leveilleur_util:binary(StatusLine))/binary>>;
+error_message({s3_network, _Reason}) -> <<"could not connect to S3">>;
+error_message({invalid_backup, key}) -> <<"the selected S3 object is not a valid backup archive">>;
+error_message({invalid_backup, missing_checksum}) -> <<"the S3 archive has no SHA-256 checksum">>;
+error_message({checksum_mismatch, _}) -> <<"the downloaded archive checksum does not match">>;
 error_message(Reason) -> leveilleur_util:format_reason(Reason).

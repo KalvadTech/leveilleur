@@ -127,6 +127,7 @@ settings(Settings) ->
         (oidc, Value) when is_map(Value) -> mask_config(Value);
         (smtp_defaults, Value) when is_map(Value) -> mask_config(Value);
         (sentry, Value) when is_map(Value) -> mask_config(Value);
+        (backup, Value) when is_map(Value) -> mask_config(Value);
         (_, Value) -> Value
     end, Settings).
 
@@ -172,7 +173,13 @@ sensitive_key(client_secret) -> true;
 sensitive_key(api_key) -> true;
 sensitive_key(api_secret) -> true;
 sensitive_key(dsn) -> true;
+sensitive_key(access_key_id) -> true;
+sensitive_key(secret_access_key) -> true;
+sensitive_key(session_token) -> true;
 sensitive_key(<<"dsn">>) -> true;
+sensitive_key(<<"access_key_id">>) -> true;
+sensitive_key(<<"secret_access_key">>) -> true;
+sensitive_key(<<"session_token">>) -> true;
 sensitive_key(<<"password">>) -> true;
 sensitive_key(<<"token">>) -> true;
 sensitive_key(<<"secret">>) -> true;

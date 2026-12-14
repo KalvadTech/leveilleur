@@ -45,6 +45,7 @@ settings() ->
         oidc => leveilleur_store:setting(oidc, #{}),
         smtp_defaults => leveilleur_store:setting(smtp_defaults, #{}),
         sentry => leveilleur_store:setting(sentry, #{}),
+        backup => leveilleur_backup_config:current(),
         wallboard_public => leveilleur_store:setting(wallboard_public, false),
         public_url => leveilleur_store:setting(public_url, <<>>),
         retention_hours => leveilleur_store:setting(retention_hours, 24)
@@ -89,6 +90,13 @@ update_setting(smtp_defaults, Value) when is_map(Value) ->
     ok = leveilleur_store:put_setting(smtp_defaults, Config),
     ok = notify_change(),
     {ok, leveilleur_dto:settings(#{smtp_defaults => Config})};
+update_setting(backup, Value) ->
+    case leveilleur_backup_config:update(Value) of
+        {ok, Config} ->
+            ok = notify_change(),
+            {ok, leveilleur_dto:settings(#{backup => Config})};
+        {error, _} = Error -> Error
+    end;
 update_setting(wallboard_public, Value) ->
     Boolean = leveilleur_util:boolean(Value),
     ok = leveilleur_store:put_setting(wallboard_public, Boolean),

@@ -8,7 +8,12 @@ start(_StartType, _StartArgs) ->
     DataDir = leveilleur_util:data_dir(),
     ok = filelib:ensure_path(DataDir),
     ok = application:set_env(mnesia, dir, filename:join(DataDir, "mnesia")),
-    leveilleur_sup:start_link().
+    case leveilleur_sup:start_link() of
+        {ok, _Pid} = Ok ->
+            {ok, _} = leveilleur_backup_sup:ensure_started(),
+            Ok;
+        {error, _} = Error -> Error
+    end.
 
 stop(_State) ->
     ok = leveilleur_http:stop(),

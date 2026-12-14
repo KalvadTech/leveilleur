@@ -23,6 +23,9 @@ mount(Bindings) ->
         settings => leveilleur_dto:settings(leveilleur_service:settings()),
         users => leveilleur_service:list_users(),
         api_keys => leveilleur_service:list_api_keys(),
+        backup => leveilleur_service:backup_status(),
+        backup_form => undefined,
+        confirm_restore => undefined,
         editing_project => undefined,
         project_form => #{},
         editing_channel => undefined,
@@ -59,6 +62,7 @@ render(Bindings) ->
                 tab_link(<<"Monitors">>, monitors, ?get(tab)),
                 tab_link(<<"Projects">>, projects, ?get(tab)),
                 tab_link(<<"Alert Channels">>, channels, ?get(tab)),
+                tab_link(<<"Backups">>, backups, ?get(tab)),
                 tab_link(<<"Settings">>, settings, ?get(tab))
             ]},
             {'div', [{id, <<"admin-content">>}], [
@@ -77,6 +81,11 @@ render(Bindings) ->
                         form => ?get(channel_form),
                         editing => ?get(editing_channel)
                     });
+                    backups -> ?stateless(leveilleur_admin_backups, backups, #{
+                        settings => ?get(settings),
+                        backup => ?get(backup),
+                        backup_form => ?get(backup_form)
+                    });
                     settings -> ?stateless(leveilleur_admin_ui, settings, #{
                         settings => ?get(settings),
                         users => ?get(users),
@@ -87,6 +96,7 @@ render(Bindings) ->
             ]}
         ]},
         ?stateless(leveilleur_admin_components, confirm_delete, #{confirm_delete => ?get(confirm_delete)}),
+        ?stateless(leveilleur_admin_backups, confirm_restore, #{confirm_restore => ?get(confirm_restore)}),
         ?stateless(leveilleur_ui, toast, #{toast => ?get(toast)})
     ]}).
 
@@ -95,6 +105,7 @@ handle_event(Event, Payload, Bindings) ->
 
 handle_info({check_result, _Monitor, _Result}, Bindings) -> {leveilleur_admin_events:refresh(Bindings), #{}, []};
 handle_info(config_changed, Bindings) -> {leveilleur_admin_events:refresh(Bindings), #{}, []};
+handle_info(backup_changed, Bindings) -> {leveilleur_admin_events:refresh(Bindings), #{}, []};
 handle_info({clear_toast, Ref}, Bindings) -> {leveilleur_admin_events:clear_toast(Ref, Bindings), #{}, []};
 handle_info({session_revoked, _} = Info, Bindings) -> leveilleur_ui:auth_info(Info, Bindings);
 handle_info({role_changed, _} = Info, Bindings) -> leveilleur_ui:auth_info(Info, Bindings);
@@ -108,4 +119,5 @@ tab_link(Label, Tab, Current) ->
 tab_path(monitors) -> <<"/admin/monitors">>;
 tab_path(projects) -> <<"/admin/projects">>;
 tab_path(channels) -> <<"/admin/alert-channels">>;
+tab_path(backups) -> <<"/admin/backups">>;
 tab_path(settings) -> <<"/admin/settings">>.

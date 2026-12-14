@@ -133,6 +133,28 @@ authorized(<<"save_general">>, Payload, Bindings) ->
     end;
 authorized(<<"save_smtp">>, Payload, Bindings) ->
     finish(leveilleur_service:update_setting(smtp_defaults, smtp_input(Payload)), Bindings, <<"SMTP defaults saved">>);
+authorized(<<"save_backup">>, Payload, Bindings) ->
+    Input = Payload#{
+        <<"path_style">> => leveilleur_ui_form:checked(path_style, Payload),
+        <<"schedule_enabled">> => leveilleur_ui_form:checked(schedule_enabled, Payload)
+    },
+    case leveilleur_service:update_setting(backup, Input) of
+        {ok, _} -> success(Bindings#{backup_form => undefined}, <<"Backup settings saved">>);
+        {error, Reason} -> failure(Bindings#{backup_form => Payload}, Reason)
+    end;
+authorized(<<"backup_now">>, _Payload, Bindings) ->
+    finish(leveilleur_service:backup_now(), Bindings, <<"Backup started">>);
+authorized(<<"test_backup_connection">>, _Payload, Bindings) ->
+    finish(leveilleur_service:test_backup_connection(), Bindings, <<"Connection test started">>);
+authorized(<<"refresh_backups">>, _Payload, Bindings) ->
+    finish(leveilleur_service:refresh_backups(), Bindings, <<"Archive refresh started">>);
+authorized(<<"request_restore">>, #{<<"key">> := Key}, Bindings) ->
+    {Bindings#{confirm_restore => Key}, #{}, [arizona_js:show_modal(<<"#confirm-restore">>)]};
+authorized(<<"cancel_restore">>, _Payload, Bindings) ->
+    {Bindings#{confirm_restore => undefined}, #{}, [arizona_js:close_modal(<<"#confirm-restore">>)]};
+authorized(<<"confirm_restore">>, #{<<"key">> := Key}, #{confirm_restore := Key} = Bindings) ->
+    Result = leveilleur_service:restore_backup(Key),
+    close_restore(finish(Result, Bindings#{confirm_restore => undefined}, <<"Restore started. The service will reconnect.">>));
 authorized(_Event, _Payload, Bindings) ->
     {Bindings, #{}, []}.
 
@@ -146,7 +168,8 @@ refresh(Bindings0) ->
         channels => leveilleur_service:list_alert_channels(),
         settings => leveilleur_dto:settings(leveilleur_service:settings()),
         users => leveilleur_service:list_users(),
-        api_keys => leveilleur_service:list_api_keys()
+        api_keys => leveilleur_service:list_api_keys(),
+        backup => leveilleur_service:backup_status()
     }.
 
 clear_toast(Ref, Bindings) ->
@@ -172,6 +195,9 @@ notify(Bindings, Kind, Message) ->
 
 close_dialog({Bindings, Resets, Effects}) ->
     {Bindings, Resets, [arizona_js:close_modal(<<"#confirm-delete">>) | Effects]}.
+
+close_restore({Bindings, Resets, Effects}) ->
+    {Bindings, Resets, [arizona_js:close_modal(<<"#confirm-restore">>) | Effects]}.
 
 reset_after_save({ok, _}, Bindings, Message, Selector) ->
     add_effect(success(Bindings, Message), arizona_js:reset_form(Selector));

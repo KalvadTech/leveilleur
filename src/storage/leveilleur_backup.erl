@@ -1,6 +1,8 @@
 -module(leveilleur_backup).
 
--export([create/0, create/1, restore/1]).
+-include("leveilleur.hrl").
+
+-export([create/0, create/1, restore/1, restore/2]).
 
 create() ->
     create(filename:join(leveilleur_util:data_dir(), "backups")).
@@ -27,8 +29,12 @@ create(Destination) ->
             {error, {backup_failed, {Class, Reason}}}
     end.
 
-restore(ArchiveInput) ->
+restore(Archive) ->
+    restore(Archive, #{}).
+
+restore(ArchiveInput, Options) ->
     Archive = filename:absname(binary_to_list(leveilleur_util:binary(ArchiveInput))),
+    Preserved = preserved_settings(maps:get(preserve_settings, Options, [])),
     DataDir = leveilleur_util:data_dir(),
     Work = filename:join(DataDir, ".restore-" ++ unique_id()),
     Safety = filename:join(DataDir, "pre-restore-" ++ timestamp_label() ++ "-" ++ unique_id()),
@@ -43,6 +49,8 @@ restore(ArchiveInput) ->
             Result = try
                 ok = restore_data(DataDir, Work, Safety),
                 ok = start_application(WasRunning),
+                ok = restore_settings(Preserved, WasRunning),
+                ok = verify_restored(WasRunning),
                 {ok, Safety}
             catch
                 Class:Reason ->
@@ -188,7 +196,6 @@ move_existing(Source, Destination) ->
 
 stop_application(false) -> ok;
 stop_application(true) ->
-    ok = leveilleur_http:stop(),
     _ = application:stop(leveilleur),
     ok = leveilleur_http:stop().
 
@@ -197,6 +204,34 @@ start_application(true) ->
     case application:ensure_all_started(leveilleur) of
         {ok, _} -> ok;
         {error, Reason} -> {error, {application_restart, Reason}}
+    end.
+
+preserved_settings(Keys) ->
+    [{Key, leveilleur_store:setting(Key, missing)} || Key <- Keys].
+
+restore_settings([], _WasRunning) -> ok;
+restore_settings(Settings, true) ->
+    apply_settings(Settings);
+restore_settings(Settings, false) ->
+    ok = mnesia:start(),
+    ok = mnesia:wait_for_tables([settings], 20000),
+    try apply_settings(Settings)
+    after
+        _ = application:stop(mnesia)
+    end.
+
+apply_settings(Settings) ->
+    lists:foreach(fun(Setting) -> ok = restore_setting(Setting) end, Settings),
+    ok.
+
+restore_setting({Key, missing}) -> leveilleur_store:delete(settings, Key);
+restore_setting({Key, Value}) -> leveilleur_store:put_setting(Key, Value).
+
+verify_restored(false) -> ok;
+verify_restored(true) ->
+    case leveilleur_mnesia:healthy() of
+        true -> ok;
+        false -> {error, unhealthy_after_restore}
     end.
 
 cleanup_work(Work) ->

@@ -16,11 +16,13 @@
         public_key,
         ssl,
         inets,
+        xmerl,
         cowboy,
         arizona,
         arizona_cowboy,
         oidcc,
         gen_smtp,
+        erlcloud,
         parquer
     ]},
     {included_applications, [mnesia]},

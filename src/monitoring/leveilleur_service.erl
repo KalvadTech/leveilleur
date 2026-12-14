@@ -36,6 +36,11 @@
     active_incidents/0,
     settings/0,
     update_setting/2,
+    backup_status/0,
+    backup_now/0,
+    restore_backup/1,
+    test_backup_connection/0,
+    refresh_backups/0,
     bootstrap_oidc/2,
     list_users/0,
     create_local_user/2,
@@ -113,6 +118,16 @@ active_incidents() -> leveilleur_accounts:active_incidents().
 settings() -> leveilleur_accounts:settings().
 
 update_setting(A1, A2) -> leveilleur_accounts:update_setting(A1, A2).
+
+backup_status() -> leveilleur_backup_worker:status().
+
+backup_now() -> leveilleur_backup_worker:run_now().
+
+restore_backup(A1) -> leveilleur_backup_worker:restore(A1).
+
+test_backup_connection() -> leveilleur_backup_worker:test_connection().
+
+refresh_backups() -> leveilleur_backup_worker:refresh_archives().
 
 bootstrap_oidc(A1, A2) -> leveilleur_accounts:bootstrap_oidc(A1, A2).
 
