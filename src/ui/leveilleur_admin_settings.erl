@@ -29,6 +29,10 @@ settings(Bindings) ->
                     {label, [{for, <<"oidc-redirect">>}], [<<"Redirect URI">>]},
                     {input, [{id, <<"oidc-redirect">>}, {name, <<"redirect_uri">>}, {type, <<"url">>}, {value, oidc(redirect_uri, Bindings)}]}
                 ]},
+                {'div', [{class, <<"field">>}], [
+                    {label, [{for, <<"oidc-admin-group">>}], [<<"Admin group">>]},
+                    {input, [{id, <<"oidc-admin-group">>}, {name, <<"admin_group">>}, {value, oidc(admin_group, Bindings)}, {placeholder, <<"admins">>}]}
+                ]},
                 {'div', [{class, <<"field wide">>}], [
                     {label, [{for, <<"oidc-scopes">>}], [<<"Scopes">>]},
                     {input, [{id, <<"oidc-scopes">>}, {name, <<"scopes">>}, {value, scopes_value(oidc(scopes, Bindings))}]}

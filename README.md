@@ -40,6 +40,8 @@ Register the first local administrator with a username and password. OIDC is opt
 
 The first user is an admin. Later users start read-only and can be promoted by an admin.
 
+OIDC users can also get admin access through group membership: set **Admin group** in **Admin > Settings > OIDC** to the identity-provider group name (for example `admins`). Members of that group become admin at login. When they leave the group, or when the setting is cleared, they become read-only at the next login. Manual promotions are not affected by group membership.
+
 ## Run locally
 
 Use Erlang/OTP 29 or newer, rebar3, and a C build toolchain. No `/data` directory is needed:

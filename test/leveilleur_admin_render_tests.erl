@@ -87,7 +87,7 @@ settings() ->
     Html = render(leveilleur_admin_settings, settings, #{
         settings => #{
             oidc => #{
-                issuer => <<"https://id.example.com">>,
+                issuer => <<"https://idp.example.com">>,
                 client_id => <<"leveilleur">>,
                 client_secret => <<>>,
                 redirect_uri => <<"https://watch.example.com/auth/oidc/callback">>,
