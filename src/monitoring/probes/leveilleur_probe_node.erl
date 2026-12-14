@@ -7,7 +7,11 @@ check(Config, TimeoutMs) ->
     BaseUrl = maps:get(url, Config),
     Url = binary_to_list(<<BaseUrl/binary, "/api/v1/status">>),
     Token = maps:get(api_key, Config),
-    Headers = [{"authorization", "Bearer " ++ binary_to_list(Token)}, {"accept", "application/json"}],
+    Headers = [
+        {"authorization", "Bearer " ++ binary_to_list(Token)},
+        {"accept", "application/json"},
+        leveilleur_util:user_agent_header()
+    ],
     HttpOptions = [{timeout, TimeoutMs}, {connect_timeout, min(TimeoutMs, 10000)}, {ssl, leveilleur_probe:ssl_options()}],
     Options = [{body_format, binary}],
     case httpc:request(get, {Url, Headers}, HttpOptions, Options) of

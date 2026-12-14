@@ -18,11 +18,31 @@
     format_reason/1,
     iso8601/1,
     status_atom/1,
-    scope_atoms/1
+    scope_atoms/1,
+    user_agent/0,
+    user_agent_header/0,
+    with_user_agent/1
 ]).
 
 data_dir() ->
     os:getenv("DATA_DIR", "/data").
+
+user_agent() ->
+    Version = case application:get_key(leveilleur, vsn) of
+        {ok, Vsn} -> binary(Vsn);
+        _ -> <<"unknown">>
+    end,
+    <<"LeVeilleur/", Version/binary>>.
+
+user_agent_header() ->
+    {"user-agent", binary_to_list(user_agent())}.
+
+with_user_agent(Headers) ->
+    HasUserAgent = lists:any(fun({K, _}) -> string:lowercase(K) =:= "user-agent" end, Headers),
+    case HasUserAgent of
+        true -> Headers;
+        false -> [user_agent_header() | Headers]
+    end.
 
 port() ->
     integer(os:getenv("PORT", "8080"), 8080).

@@ -6,10 +6,11 @@
 
 send(Config, Event) ->
     Url = binary_to_list(maps:get(url, Config)),
-    Headers = [
+    Configured = [
         {binary_to_list(leveilleur_util:binary(K)), binary_to_list(leveilleur_util:binary(V))}
         || {K, V} <- maps:to_list(maps:get(headers, Config, #{}))
     ],
+    Headers = leveilleur_util:with_user_agent(Configured),
     Body = leveilleur_util:json_encode(Event),
     Request = {Url, Headers, "application/json", Body},
     HttpOptions = [{timeout, maps:get(timeout_ms, Config, 10000)}, {connect_timeout, 5000}, {ssl, leveilleur_probe:ssl_options()}],
