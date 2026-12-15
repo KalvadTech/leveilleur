@@ -1,3 +1,5 @@
+![Le Veilleur banner](.github/assets/leveilleur-banner.jpg)
+
 # Le Veilleur
 
 Le Veilleur is a self-hosted uptime monitor written in pure Erlang/OTP. It runs as one OTP release with one HTTP listener. It has no external database and no application config files.
