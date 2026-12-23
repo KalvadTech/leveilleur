@@ -50,6 +50,14 @@ result(MonitorId, Timestamp, Status, Reason) ->
     }.
 
 write_parquet(Results) ->
+    Groups = maps:groups_from_list(fun partition/1, Results),
+    lists:foreach(fun({Date, Rows}) -> ok = write_parquet(Date, Rows) end, maps:to_list(Groups)).
+
+partition(#check_result{key = {_, Timestamp}}) ->
+    {{Year, Month, Day}, _} = calendar:system_time_to_universal_time(Timestamp, millisecond),
+    lists:flatten(io_lib:format("~4..0B-~2..0B-~2..0B", [Year, Month, Day])).
+
+write_parquet(Date, Results) ->
     Writer0 = parquer_writer:new(schema(), #{default_compression => {zstd, #{}}}),
     Records = [
         #{
@@ -66,7 +74,7 @@ write_parquet(Results) ->
     ],
     {IOData1, Writer1} = parquer_writer:write_many(Writer0, Records),
     {IOData2, _Metadata} = parquer_writer:close(Writer1),
-    Path = filename:join([os:getenv("DATA_DIR"), "history", "date=2026-01-01", "checks.parquet"]),
+    Path = filename:join([os:getenv("DATA_DIR"), "history", "date=" ++ Date, "checks.parquet"]),
     ok = filelib:ensure_dir(Path),
     ok = file:write_file(Path, [IOData1, IOData2]).
 
