@@ -84,10 +84,7 @@ sync_archive(Archive) ->
     try file:sync(File) after file:close(File) end.
 
 manifest() ->
-    Version = case application:get_key(leveilleur, vsn) of
-        {ok, Value} -> leveilleur_util:binary(Value);
-        undefined -> <<"0.1.0">>
-    end,
+    Version = leveilleur_util:version(),
     leveilleur_util:json_encode(#{
         <<"format_version">> => 1,
         <<"application">> => <<"leveilleur">>,

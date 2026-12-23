@@ -107,10 +107,13 @@ current_config() ->
     Defaults = #{
         dsn => <<>>,
         environment => <<"production">>,
-        release => <<"leveilleur@0.1.0">>,
         enabled => true
     },
-    maps:merge(Defaults, leveilleur_store:setting(sentry, #{})).
+    Config = maps:merge(Defaults, leveilleur_store:setting(sentry, #{})),
+    case maps:get(release, Config, <<>>) of
+        <<>> -> Config#{release => <<"leveilleur@", (leveilleur_util:version())/binary>>};
+        _ -> Config
+    end.
 
 enabled(Config) ->
     maps:get(enabled, Config, true) andalso maps:get(dsn, Config, <<>>) =/= <<>> andalso

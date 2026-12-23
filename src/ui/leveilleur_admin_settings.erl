@@ -118,7 +118,8 @@ settings(Bindings) ->
                 ]},
                 {'div', [{class, <<"field">>}], [
                     {label, [{for, <<"sentry-release">>}], [<<"Release">>]},
-                    {input, [{id, <<"sentry-release">>}, {name, <<"release">>}, {value, sentry(release, Bindings)}, {required, true}]}
+                    {input, [{id, <<"sentry-release">>}, {name, <<"release">>}, {value, sentry(release, Bindings)}, {placeholder, <<"leveilleur@", (leveilleur_util:version())/binary>>}]},
+                    {p, [{class, <<"muted">>}], [<<"Leave empty to use the running version.">>]}
                 ]},
                 ?stateless(leveilleur_admin_components, checkbox_field, #{id => <<"sentry-enabled">>, name => <<"enabled">>, label => <<"Enable Sentry delivery">>, checked => sentry(enabled, Bindings)}),
                 {'div', [{class, <<"form-actions">>}], [

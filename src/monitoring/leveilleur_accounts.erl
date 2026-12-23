@@ -64,7 +64,7 @@ update_setting(sentry, Value) when is_map(Value) ->
         Previous = leveilleur_store:setting(sentry, #{}),
         Dsn = keep_secret(dsn, Value, Previous),
         Environment = required_binary(environment, Value, Previous),
-        Release = required_binary(release, Value, Previous),
+        Release = string:trim(optional_binary(leveilleur_util:get(release, Value, maps:get(release, Previous, <<>>)))),
         Enabled = leveilleur_util:boolean(leveilleur_util:get(enabled, Value, maps:get(enabled, Previous, true))),
         case Dsn =:= <<>> orelse leveilleur_sentry:validate_dsn(Dsn) =:= ok of
             true -> ok;

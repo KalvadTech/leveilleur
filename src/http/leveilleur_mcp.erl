@@ -13,7 +13,7 @@ authorize(Req0) ->
     end.
 
 init(_InitParams) ->
-    {ok, #{name => <<"leveilleur">>, version => <<"0.1.0">>}, #{tools => #{}, resources => #{}}, #{}}.
+    {ok, #{name => <<"leveilleur">>, version => leveilleur_util:version()}, #{tools => #{}, resources => #{}}, #{}}.
 
 tools(_State) ->
     Definitions = [

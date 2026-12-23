@@ -115,8 +115,4 @@ valid_key(Key, Config) ->
         _ -> false
     end.
 
-application_version() ->
-    case application:get_key(leveilleur, vsn) of
-        {ok, Version} -> leveilleur_util:binary(Version);
-        undefined -> <<"0.1.0">>
-    end.
+application_version() -> leveilleur_util:version().

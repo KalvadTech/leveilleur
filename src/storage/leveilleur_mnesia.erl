@@ -159,6 +159,7 @@ defaults() ->
     ok = put_default(wallboard_public, false),
     ok = put_default(public_url, default_public_url()),
     ok = put_default(sentry, default_sentry()),
+    ok = clear_legacy_sentry_release(),
     case read(project, <<"default">>) of
         {ok, _} -> ok;
         {error, not_found} ->
@@ -174,9 +175,17 @@ default_sentry() ->
     #{
         dsn => leveilleur_util:binary(os:getenv("SENTRY_DSN", "")),
         environment => leveilleur_util:binary(os:getenv("SENTRY_ENVIRONMENT", "production")),
-        release => leveilleur_util:binary(os:getenv("SENTRY_RELEASE", "leveilleur@0.1.0")),
+        release => leveilleur_util:binary(os:getenv("SENTRY_RELEASE", "")),
         enabled => true
     }.
+
+%% Older releases stored their own version as the Sentry release, so it went
+%% stale after an upgrade. An empty release now follows the running version.
+clear_legacy_sentry_release() ->
+    case setting(sentry, #{}) of
+        #{release := <<"leveilleur@0.1.0">>} = Sentry -> put_setting(sentry, Sentry#{release => <<>>});
+        _ -> ok
+    end.
 
 put_default(Key, Value) ->
     case read(settings, Key) of

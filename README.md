@@ -69,7 +69,7 @@ PORT=9090 DATA_DIR="$PWD/_data" rebar3 shell
 - `LOG_LEVEL`: `debug`, `info`, `notice`, `warning`, or `error`, default `info`.
 - `SENTRY_DSN`: optional initial Sentry DSN.
 - `SENTRY_ENVIRONMENT`: initial environment, default `production`.
-- `SENTRY_RELEASE`: initial release name, default `leveilleur@0.1.0`.
+- `SENTRY_RELEASE`: optional fixed release name. When unset, Sentry uses `leveilleur@` and the running version.
 
 Sentry and OIDC settings are stored in Mnesia after startup. Runtime application configuration is not read from YAML, TOML, or JSON files.
 
