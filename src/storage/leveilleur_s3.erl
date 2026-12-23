@@ -1,7 +1,7 @@
 -module(leveilleur_s3).
 
 -include_lib("kernel/include/file.hrl").
--include_lib("erlcloud/include/erlcloud_aws.hrl").
+-include_lib("xmerl/include/xmerl.hrl").
 
 -define(CHUNK_SIZE, 8388608).
 
@@ -266,20 +266,18 @@ delete(Key, Config) ->
 request(Method, Key, Params, Body, Headers, Config) ->
     try
         State = request_state(Config),
-        {Path, Host, Port, Scheme, Aws, Region} = request_target(Key, State),
-        Signed = erlcloud_aws:sign_v4(
+        {Path, Host, Port, Scheme} = request_target(Key, State),
+        Signed = leveilleur_sigv4:sign(
             Method,
             Path,
-            Aws,
             [{"host", Host} | Headers],
             Body,
-            Region,
-            "s3",
-            Params
+            Params,
+            maps:get(credentials, State)
         ),
         Query = case Params of
             [] -> "";
-            _ -> "?" ++ erlcloud_http:make_query_string(Params)
+            _ -> lists:flatten(["?" | leveilleur_sigv4:query_string(Params)])
         end,
         Url = Scheme ++ "://" ++ Host ++ Port ++ Path ++ Query,
         HttpOptions = [
@@ -311,23 +309,18 @@ request_state(Config) ->
     Scheme = maps:get(scheme, Uri),
     Host = maps:get(host, Uri),
     Port = maps:get(port, Uri, default_port(Scheme)),
-    AccessKey = binary_to_list(maps:get(access_key_id, Config)),
-    SecretKey = binary_to_list(maps:get(secret_access_key, Config)),
-    Aws0 = erlcloud_s3:new(AccessKey, SecretKey, Host, Port),
-    Aws = Aws0#aws_config{
-        s3_scheme = Scheme ++ "://",
-        security_token = optional_string(maps:get(session_token, Config)),
-        s3_bucket_access_method = case maps:get(path_style, Config) of
-            true -> path;
-            false -> vhost
-        end
+    Credentials = #{
+        access_key_id => binary_to_list(maps:get(access_key_id, Config)),
+        secret_access_key => binary_to_list(maps:get(secret_access_key, Config)),
+        session_token => optional_string(maps:get(session_token, Config)),
+        region => binary_to_list(maps:get(region, Config)),
+        service => "s3"
     },
     #{
         scheme => Scheme,
         host => Host,
         port => Port,
-        aws => Aws,
-        region => binary_to_list(maps:get(region, Config)),
+        credentials => Credentials,
         bucket => binary_to_list(maps:get(bucket, Config)),
         prefix => binary_to_list(maps:get(prefix, Config)),
         path_style => maps:get(path_style, Config)
@@ -335,7 +328,7 @@ request_state(Config) ->
 
 request_target(Key, State) ->
     #{host := Host, bucket := Bucket, path_style := PathStyle} = State,
-    Escaped = erlcloud_http:url_encode_loose(Key),
+    Escaped = leveilleur_sigv4:encode_path(Key),
     {Path, TargetHost} = case PathStyle of
         true -> {"/" ++ Bucket ++ "/" ++ Escaped, Host};
         false -> {"/" ++ Escaped, Bucket ++ "." ++ Host}
@@ -346,7 +339,7 @@ request_target(Key, State) ->
         443 when Scheme =:= "https" -> "";
         Value -> ":" ++ integer_to_list(Value)
     end,
-    {Path, host_header(TargetHost), Port, Scheme, maps:get(aws, State), maps:get(region, State)}.
+    {Path, host_header(TargetHost), Port, Scheme}.
 
 host_header(Host) ->
     case lists:member($:, Host) of
@@ -385,7 +378,8 @@ binary_header(Name, Headers) ->
     leveilleur_util:binary(proplists:get_value(Name, Headers, "")).
 
 xml_text(Path, Doc) when is_tuple(Doc) ->
-    leveilleur_util:binary(erlcloud_xml:get_text(Path, Doc));
+    Text = [Node#xmlText.value || #xmlText{} = Node <- xmerl_xpath:string(Path ++ "/text()", Doc)],
+    leveilleur_util:binary(lists:flatten(Text));
 xml_text(Path, Body) when is_binary(Body) ->
     try
         {Doc, _} = xmerl_scan:string(binary_to_list(Body), [{quiet, true}]),
