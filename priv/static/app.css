@@ -356,6 +356,12 @@ textarea { resize: vertical; width: 100%; font-family: "Noto Sans Mono", "JetBra
 .login-card h2 { margin: 0 0 10px; font-size: 16px; }
 .stack { display: grid; gap: 12px; margin-top: 20px; }
 .stack input { width: 100%; }
+.button.block { display: flex; width: 100%; }
+.login-sso { margin-top: 20px; }
+.login-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0 0; color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.login-divider::before, .login-divider::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+.login-divider + .stack { margin-top: 16px; }
+.login-footer { margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--border); text-align: center; }
 .form-error { padding: 10px; border: 1px solid var(--down-border); border-radius: 2px; background: var(--down-bg); color: var(--down); }
 .welcome-shell { width: min(1000px, 100%); }
 .welcome-heading { max-width: 700px; margin: 38px 0 26px; }

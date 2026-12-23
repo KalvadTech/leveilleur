@@ -210,9 +210,17 @@ login_page(Error, Next) ->
         undefined -> <<>>;
         Message -> <<"<p class=\"form-error\">", (escape(Message))/binary, "</p>">>
     end,
-    Oidc = case leveilleur_oidc:configured() of
-        true -> [<<"<a class=\"button secondary\" href=\"">>, escape(oidc_login(Next)), <<"\">Sign in with OIDC</a>">>];
-        false -> <<>>
+    {Intro, Oidc, SubmitClass, Autofocus} = case leveilleur_oidc:configured() of
+        true -> {
+            <<"Sign in with your identity provider or a local account.">>,
+            [
+                <<"<a class=\"button primary block login-sso\" href=\"">>, escape(oidc_login(Next)), <<"\">Continue with single sign-on</a>">>,
+                <<"<div class=\"login-divider\"><span>or</span></div>">>
+            ],
+            <<"button secondary block">>,
+            <<>>
+        };
+        false -> {<<"Sign in with your local account.">>, <<>>, <<"button primary block">>, <<" autofocus">>}
     end,
     [
         <<"<!DOCTYPE html><html lang=\"en\" class=\"dark\"><head><meta charset=\"utf-8\">">>,
@@ -220,15 +228,15 @@ login_page(Error, Next) ->
         <<"<title>Sign in - Le Veilleur</title><link rel=\"stylesheet\" href=\"/static/app.css\">">>,
         <<"</head><body class=\"login-body\"><main class=\"login-card\">">>,
         <<"<div class=\"brand\"><span class=\"brand-dot up\"></span><span>Le Veilleur</span></div>">>,
-        <<"<h1>Sign in</h1><p class=\"muted\">Use your local account or your identity provider.</p>">>,
+        <<"<h1>Sign in</h1><p class=\"muted\">">>, Intro, <<"</p>">>,
         ErrorHtml,
+        Oidc,
         <<"<form method=\"post\" action=\"/login\" class=\"stack\">">>,
         <<"<input type=\"hidden\" name=\"method\" value=\"local\"><input type=\"hidden\" name=\"next\" value=\"">>, escape(Next), <<"\">">>,
-        <<"<label for=\"username\">Username</label><input id=\"username\" name=\"username\" autocomplete=\"username\" required autofocus>">>,
+        <<"<label for=\"username\">Username</label><input id=\"username\" name=\"username\" autocomplete=\"username\" required">>, Autofocus, <<">">>,
         <<"<label for=\"password\">Password</label><input id=\"password\" name=\"password\" type=\"password\" autocomplete=\"current-password\" required>">>,
-        <<"<button class=\"button primary\" type=\"submit\">Sign in</button></form>">>,
-        Oidc,
-        <<"<p><a class=\"link-button\" href=\"/login?method=bootstrap\">Use a recovery token</a></p>">>,
+        <<"<button class=\"">>, SubmitClass, <<"\" type=\"submit\">Sign in</button></form>">>,
+        <<"<p class=\"login-footer\"><a class=\"link-button\" href=\"/login?method=bootstrap\">Use a recovery token</a></p>">>,
         <<"</main></body></html>">>
     ].
 
@@ -248,8 +256,8 @@ bootstrap_page(Error, Next) ->
         <<"<form method=\"post\" action=\"/login\" class=\"stack\">">>,
         <<"<input type=\"hidden\" name=\"method\" value=\"bootstrap\"><input type=\"hidden\" name=\"next\" value=\"">>, escape(Next), <<"\">">>,
         <<"<label for=\"token\">One-time bootstrap token</label><input id=\"token\" name=\"token\" type=\"password\" autocomplete=\"off\" required autofocus>">>,
-        <<"<button class=\"button primary\" type=\"submit\">Sign in</button></form>">>,
-        <<"<p><a class=\"link-button\" href=\"/login\">Back to sign in</a></p>">>,
+        <<"<button class=\"button primary block\" type=\"submit\">Sign in</button></form>">>,
+        <<"<p class=\"login-footer\"><a class=\"link-button\" href=\"/login\">Back to sign in</a></p>">>,
         <<"</main></body></html>">>
     ].
 
