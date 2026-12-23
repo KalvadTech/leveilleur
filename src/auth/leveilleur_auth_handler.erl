@@ -127,7 +127,7 @@ login_form(Req) ->
     case {BootstrapRequested, LocalConfigured, OidcConfigured} of
         {true, _, _} -> leveilleur_http_util:html(200, bootstrap_page(undefined, Next), Req);
         {_, false, false} -> leveilleur_http_util:redirect(302, <<"/welcome">>, Req);
-        {_, false, true} -> leveilleur_http_util:redirect(302, <<"/auth/oidc/login">>, Req);
+        {_, false, true} -> leveilleur_http_util:redirect(302, oidc_login(Next), Req);
         _ -> leveilleur_http_util:html(200, login_page(undefined, Next), Req)
     end.
 
@@ -211,7 +211,7 @@ login_page(Error, Next) ->
         Message -> <<"<p class=\"form-error\">", (escape(Message))/binary, "</p>">>
     end,
     Oidc = case leveilleur_oidc:configured() of
-        true -> <<"<a class=\"button secondary\" href=\"/auth/oidc/login\">Sign in with OIDC</a>">>;
+        true -> [<<"<a class=\"button secondary\" href=\"">>, escape(oidc_login(Next)), <<"\">Sign in with OIDC</a>">>];
         false -> <<>>
     end,
     [
@@ -261,6 +261,8 @@ read_form(Req, Length) ->
     catch
         exit:{request_error, _, _} -> {error, Req}
     end.
+
+oidc_login(Next) -> <<"/auth/oidc/login?next=", (uri_string:quote(safe_next(Next)))/binary>>.
 
 next(Req) -> safe_next(proplists:get_value(<<"next">>, cowboy_req:parse_qs(Req), <<"/">>)).
 

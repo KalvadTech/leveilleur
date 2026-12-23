@@ -88,12 +88,7 @@ deny(Path, LoginPath, Req) when LoginPath =/= <<"/ws">> ->
 deny(_Path, _LoginPath, Req) ->
     {stop, leveilleur_http_util:json(401, #{<<"error">> => <<"authentication required">>}, Req)}.
 
-login_target(Path) ->
-    Next = uri_string:quote(Path),
-    case leveilleur_oidc:configured() of
-        true -> <<"/auth/oidc/login?next=", Next/binary>>;
-        false -> <<"/login?next=", Next/binary>>
-    end.
+login_target(Path) -> <<"/login?next=", (uri_string:quote(Path))/binary>>.
 
 effective_path(Req) ->
     case cowboy_req:path(Req) of

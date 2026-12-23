@@ -1,6 +1,7 @@
 -module(leveilleur_live_access_tests).
 
 -include_lib("eunit/include/eunit.hrl").
+-include("leveilleur.hrl").
 
 -define(ADMIN_MARKER, <<"CONTROL PLANE">>).
 
@@ -23,7 +24,9 @@ live_access_test_() ->
             {"read-only WebSocket navigate to admin is refused", fun() ->
                 reader_navigate(State)
             end},
-            {"admin WebSocket navigate to admin works", fun() -> admin_navigate(State) end}
+            {"admin WebSocket navigate to admin works", fun() -> admin_navigate(State) end},
+            {"OIDC keeps the login choice", fun() -> oidc_login_choice(State) end},
+            {"OIDC only skips the login choice", fun() -> oidc_only_login(State) end}
         ]}
     end}.
 
@@ -59,6 +62,44 @@ reader_navigate(#{port := Port, reader := Cookie}) ->
 admin_navigate(#{port := Port, admin := Cookie}) ->
     Frames = navigate(Port, Cookie, <<"/">>, <<"/admin/settings">>),
     ?assertNotEqual(nomatch, binary:match(Frames, ?ADMIN_MARKER)).
+
+oidc_login_choice(#{port := Port}) ->
+    with_oidc(fun() ->
+        {302, Headers, _} = http_get(Port, <<"/admin/settings">>, undefined),
+        Location = maps:get(<<"location">>, Headers),
+        ?assertMatch(<<"/login?next=", _/binary>>, Location),
+        {Status, _, Body} = http_get(Port, Location, undefined),
+        ?assertEqual(200, Status),
+        ?assertNotEqual(nomatch, binary:match(Body, <<"name=\"password\"">>)),
+        ?assertNotEqual(
+            nomatch, binary:match(Body, <<"/auth/oidc/login?next=%2Fadmin%2Fsettings">>)
+        )
+    end).
+
+oidc_only_login(#{port := Port}) ->
+    Users = [U || K <- mnesia:dirty_all_keys(local_user), U <- mnesia:dirty_read(local_user, K)],
+    {atomic, ok} = mnesia:clear_table(local_user),
+    try
+        with_oidc(fun() ->
+            {Status, Headers, _} = http_get(Port, <<"/login?next=%2Fadmin%2Fsettings">>, undefined),
+            ?assertEqual(302, Status),
+            ?assertEqual(
+                <<"/auth/oidc/login?next=%2Fadmin%2Fsettings">>, maps:get(<<"location">>, Headers)
+            )
+        end)
+    after
+        [ok = mnesia:dirty_write(U) || #local_user{} = U <- Users]
+    end.
+
+with_oidc(Fun) ->
+    ok = leveilleur_store:put_setting(oidc, #{
+        issuer => <<"https://idp.invalid">>, client_id => <<"leveilleur">>
+    }),
+    try
+        Fun()
+    after
+        ok = leveilleur_store:put_setting(oidc, #{})
+    end.
 
 navigate(Port, Cookie, From, To) ->
     Socket = ws_connect(Port, Cookie, From),
