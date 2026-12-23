@@ -296,11 +296,7 @@ tls_mode(if_available) -> if_available;
 tls_mode(_) -> invalid(<<"tls">>, <<"use always, never, or if_available">>).
 
 triggers(Value) when is_list(Value), Value =/= [] ->
-    Unique = lists:usort([trigger(V) || V <- Value]),
-    case lists:member(up, Unique) of
-        true -> invalid(<<"trigger_on">>, <<"only down and warn can trigger alerts">>);
-        false -> Unique
-    end;
+    lists:usort([trigger(V) || V <- Value]);
 triggers(_) -> invalid(<<"trigger_on">>, <<"use a non-empty list containing down or warn">>).
 
 trigger(<<"down">>) -> down;

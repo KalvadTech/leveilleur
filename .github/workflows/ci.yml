@@ -28,5 +28,7 @@ jobs:
         run: rebar3 eunit
       - name: Cross reference
         run: rebar3 xref
+      - name: Dialyzer
+        run: rebar3 dialyzer
       - name: Build release
         run: rebar3 as prod release

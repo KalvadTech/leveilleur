@@ -96,7 +96,7 @@ The CLI talks to the node over Erlang distribution. Distribution and epmd listen
 
 ## Releases
 
-Version tags trigger the release workflow. It runs formatting, lint, compile, tests, xref, and the release build before publishing to GHCR.
+Version tags trigger the release workflow. It runs formatting, lint, compile, tests, xref, Dialyzer, and the release build before publishing to GHCR.
 
 Update the version in `rebar.config` and `src/leveilleur.app.src`, then create and push a signed tag:
 
@@ -335,10 +335,11 @@ rebar3 lint
 rebar3 compile
 rebar3 eunit
 rebar3 xref
+rebar3 dialyzer
 rebar3 as prod release
 docker build -t leveilleur .
 ```
 
-Use `rebar3 fmt --check` to check formatting without changing files. CI runs formatting, lint, compile, tests, xref, and the release build.
+Use `rebar3 fmt --check` to check formatting without changing files. CI runs formatting, lint, compile, tests, xref, Dialyzer, and the release build.
 
 The release requires Erlang/OTP 29 or newer. The Docker build includes ERTS and all runtime dependencies.

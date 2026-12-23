@@ -160,11 +160,8 @@ restore_data(DataDir, Work, Safety) ->
     ok = mnesia:create_schema([node()]),
     ok = mnesia:start(),
     try mnesia:restore(filename:join(Work, "mnesia.backup"), [{default_op, recreate_tables}]) of
-        {atomic, ok} -> ok;
-        {atomic, Tables} when is_list(Tables) -> mnesia:wait_for_tables(Tables, 20000);
-        ok -> ok;
-        {aborted, Reason} -> erlang:error({mnesia_restore, Reason});
-        {error, Reason} -> erlang:error({mnesia_restore, Reason})
+        {atomic, Tables} -> mnesia:wait_for_tables(Tables, 20000);
+        {aborted, Reason} -> erlang:error({mnesia_restore, Reason})
     after
         _ = application:stop(mnesia)
     end,
