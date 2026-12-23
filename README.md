@@ -107,6 +107,8 @@ git push origin v0.1.0
 
 The workflow fails if the tag does not match both version strings. It builds `linux/amd64` and `linux/arm64` images on native runners, starts each one and checks `/healthz`, the CLI, and a backup, then pushes. It publishes `ghcr.io/kalvadtech/leveilleur:v0.1.0` and updates `ghcr.io/kalvadtech/leveilleur:latest`.
 
+Every push to `main` runs the same workflow, without the version check, and updates `ghcr.io/kalvadtech/leveilleur:main`. Use it to try unreleased changes, not for production.
+
 ```bash
 docker pull ghcr.io/kalvadtech/leveilleur:v0.1.0
 ```

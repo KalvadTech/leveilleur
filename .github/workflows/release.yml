@@ -2,10 +2,15 @@ name: release
 
 on:
   push:
+    branches: [main]
     tags: ["v*.*.*"]
 
 permissions:
   contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   verify:
@@ -22,6 +27,7 @@ jobs:
           echo "e4946e0906c5116dc2fabf80ea4831adab69137b43c8aa1aed719d2e91093122  /usr/local/bin/rebar3" | sha256sum -c -
           chmod 755 /usr/local/bin/rebar3
       - name: Check version
+        if: github.ref_type == 'tag'
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           APP=$(sed -n 's/.*{vsn, *"\([^"]*\)"}.*/\1/p' src/leveilleur.app.src)
@@ -94,8 +100,11 @@ jobs:
       - name: Publish multi-arch tags
         run: |
           IMAGE=ghcr.io/kalvadtech/leveilleur
-          docker buildx imagetools create \
-            --tag "$IMAGE:${GITHUB_REF_NAME}" \
-            --tag "$IMAGE:latest" \
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            set -- --tag "$IMAGE:${GITHUB_REF_NAME}" --tag "$IMAGE:latest"
+          else
+            set -- --tag "$IMAGE:main"
+          fi
+          docker buildx imagetools create "$@" \
             "$IMAGE:${GITHUB_REF_NAME}-amd64" \
             "$IMAGE:${GITHUB_REF_NAME}-arm64"

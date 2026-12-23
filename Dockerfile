@@ -22,6 +22,8 @@ RUN rebar3 as prod release
 
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
+LABEL org.opencontainers.image.source="https://github.com/KalvadTech/leveilleur"
+
 RUN apk add --no-cache \
     ca-certificates=20261020-r0 \
     libstdc++=15.2.0-r9 \
