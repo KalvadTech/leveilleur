@@ -22,7 +22,7 @@ handle(<<"/welcome">>, <<"GET">>, Req) ->
 handle(<<"/setup">>, <<"POST">>, Req0) ->
     case leveilleur_store:user_count() of
         0 ->
-            case cowboy_req:read_urlencoded_body(Req0, #{length => 32768, period => 10000}) of
+            case read_form(Req0, 32768) of
                 {ok, Body, Req1} ->
                     Input = maps:from_list(Body),
                     Token = maps:get(<<"token">>, Input, <<>>),
@@ -30,16 +30,16 @@ handle(<<"/setup">>, <<"POST">>, Req0) ->
                         {ok, _Config} -> leveilleur_http_util:redirect(303, <<"/auth/oidc/login">>, Req1);
                         {error, Reason} -> leveilleur_http_util:html(422, welcome_page(setup_error(Reason)), Req1)
                     end;
-                {error, _, Req1} -> leveilleur_http_util:html(400, welcome_page(<<"Invalid setup request">>), Req1)
+                {error, Req1} -> leveilleur_http_util:html(400, welcome_page(<<"Invalid setup request">>), Req1)
             end;
         _ -> leveilleur_http_util:text(403, <<"text/plain; charset=utf-8">>, <<"Setup is complete">>, Req0)
     end;
 handle(<<"/setup/local">>, <<"POST">>, Req0) ->
     case leveilleur_store:user_count() of
         0 ->
-            case cowboy_req:read_urlencoded_body(Req0, #{length => 16384, period => 10000}) of
+            case read_form(Req0, 16384) of
                 {ok, Body, Req1} -> register_local(maps:from_list(Body), Req1);
-                {error, _, Req1} -> leveilleur_http_util:html(400, welcome_page(<<"Invalid registration request">>), Req1)
+                {error, Req1} -> leveilleur_http_util:html(400, welcome_page(<<"Invalid registration request">>), Req1)
             end;
         _ -> leveilleur_http_util:text(403, <<"text/plain; charset=utf-8">>, <<"Setup is complete">>, Req0)
     end;
@@ -49,13 +49,13 @@ handle(<<"/login">>, <<"GET">>, Req) ->
         {error, unauthorized} -> login_form(Req)
     end;
 handle(<<"/login">>, <<"POST">>, Req0) ->
-    case cowboy_req:read_urlencoded_body(Req0, #{length => 16384, period => 10000}) of
+    case read_form(Req0, 16384) of
         {ok, Body, Req1} ->
             case proplists:get_value(<<"method">>, Body, <<"bootstrap">>) of
                 <<"local">> -> local_login(Body, Req0, Req1);
                 _ -> bootstrap_login(Body, Req1)
             end;
-        {error, _, Req1} -> leveilleur_http_util:html(400, login_page(<<"Invalid request">>, <<"/">>), Req1)
+        {error, Req1} -> leveilleur_http_util:html(400, login_page(<<"Invalid request">>, <<"/">>), Req1)
     end;
 handle(<<"/auth/oidc/login">>, <<"GET">>, Req) ->
     Next = next(Req),
@@ -73,7 +73,7 @@ handle(<<"/auth/oidc/callback">>, <<"GET">>, Req) ->
         {error, _Reason} -> leveilleur_http_util:html(401, login_page(<<"OIDC authentication failed or expired">>, <<"/">>), Req)
     end;
 handle(<<"/logout">>, <<"POST">>, Req0) ->
-    case cowboy_req:read_urlencoded_body(Req0, #{length => 16384, period => 10000}) of
+    case read_form(Req0, 16384) of
         {ok, Body, Req1} ->
             case leveilleur_auth:session_from_req(Req1) of
                 {ok, Session} ->
@@ -97,7 +97,7 @@ handle(<<"/logout">>, <<"POST">>, Req0) ->
                     end;
                 {error, unauthorized} -> leveilleur_http_util:json(401, error_body(unauthorized), Req1)
             end;
-        {error, _, Req1} -> leveilleur_http_util:json(400, error_body(invalid_json), Req1)
+        {error, Req1} -> leveilleur_http_util:json(400, error_body(invalid_json), Req1)
     end;
 handle(_Path, _Method, Req) ->
     leveilleur_http_util:json(404, error_body(not_found), Req).
@@ -252,6 +252,15 @@ bootstrap_page(Error, Next) ->
         <<"<p><a class=\"link-button\" href=\"/login\">Back to sign in</a></p>">>,
         <<"</main></body></html>">>
     ].
+
+%% Cowboy exits instead of returning an error when a form is too large or
+%% malformed.
+read_form(Req, Length) ->
+    try
+        cowboy_req:read_urlencoded_body(Req, #{length => Length, period => 10000})
+    catch
+        exit:{request_error, _, _} -> {error, Req}
+    end.
 
 next(Req) -> safe_next(proplists:get_value(<<"next">>, cowboy_req:parse_qs(Req), <<"/">>)).
 
