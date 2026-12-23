@@ -68,7 +68,8 @@ setup() ->
         {project, set, record_info(fields, project)},
         {monitor, set, record_info(fields, monitor)},
         {monitor_status, set, record_info(fields, monitor_status)},
-        {check_result, ordered_set, record_info(fields, check_result)}
+        {check_result, ordered_set, record_info(fields, check_result)},
+        {settings, set, record_info(fields, settings)}
     ],
     lists:foreach(
         fun({Table, Type, Attributes}) ->

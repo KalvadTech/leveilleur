@@ -96,7 +96,11 @@ setup() ->
         {ram_copies, [node()]},
         {type, ordered_set}
     ]),
-    ok = mnesia:wait_for_tables([check_result], 5000),
+    {atomic, ok} = mnesia:create_table(settings, [
+        {attributes, record_info(fields, settings)},
+        {ram_copies, [node()]}
+    ]),
+    ok = mnesia:wait_for_tables([check_result, settings], 5000),
     {PreviousDir, PreviousDataDir, Dir}.
 
 cleanup({PreviousDir, PreviousDataDir, Dir}) ->

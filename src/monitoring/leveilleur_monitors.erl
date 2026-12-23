@@ -117,7 +117,7 @@ monitor_details(Id) ->
         {ok, Monitor} ->
             {ok, History} = history(Id, 30, 0),
             Since = erlang:system_time(millisecond) - 86400000,
-            {ok, DayHistory} = history(Id, 1000000, Since),
+            DayHistory = [leveilleur_dto:result(R) || R <- leveilleur_history_archive:range(Id, Since, 1000000)],
             {ok, #{
                 monitor => Monitor,
                 history => lists:reverse(History),

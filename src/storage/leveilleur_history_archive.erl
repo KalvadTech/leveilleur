@@ -6,7 +6,9 @@
 
 range(MonitorId, SinceMs, Limit) ->
     Recent = leveilleur_history:history(MonitorId, Limit, SinceMs),
-    case SinceMs >= erlang:system_time(millisecond) - 86400000 of
+    RetentionMs = leveilleur_store:setting(retention_hours, 24) * 3600000,
+    InMnesia = SinceMs >= erlang:system_time(millisecond) - RetentionMs,
+    case InMnesia orelse length(Recent) >= Limit of
         true -> Recent;
         false ->
             Archived = archived_results(MonitorId, SinceMs),
