@@ -145,7 +145,7 @@ Scheduled backups use a standard five-field cron expression in UTC:
 ```text
 0 2 * * *       Daily at 02:00
 */30 * * * *    Every 30 minutes
-0 3 * * * 0     Sundays at 03:00
+0 3 * * 0       Sundays at 03:00
 ```
 
 The page shows the next run, last result, and remote archives. **Back Up Now** creates the same Mnesia and Parquet archive as the CLI, uploads it in chunks, and verifies its size and SHA-256 checksum. Remote retention runs after a successful upload and removes expired archives under the configured prefix only.
