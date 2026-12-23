@@ -1,0 +1,38 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "rangeStrategy": "pin",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "rebar3 project plugins",
+      "managerFilePatterns": ["/(^|/)rebar\\.config$/"],
+      "matchStringsStrategy": "recursive",
+      "matchStrings": [
+        "\\{project_plugins, \\[[^\\]]*\\]\\}",
+        "\\{(?<depName>[a-z0-9_]+), \"(?<currentValue>[^\"]+)\"\\}"
+      ],
+      "datasourceTemplate": "hex"
+    },
+    {
+      "customType": "regex",
+      "description": "Alpine packages pinned in apk add",
+      "managerFilePatterns": ["/(^|/)Dockerfile$/", "/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStringsStrategy": "recursive",
+      "matchStrings": [
+        "apk add --no-cache(?:[ \\t]*\\\\?\\n?[ \\t]+[a-z0-9][a-z0-9._+-]*=[^\\s\\\\]+)+",
+        "(?<depName>[a-z0-9][a-z0-9._+-]*)=(?<currentValue>[^\\s\\\\]+)"
+      ],
+      "datasourceTemplate": "repology",
+      "depNameTemplate": "alpine_3_25/{{{depName}}}",
+      "versioningTemplate": "loose"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "rebar.lock is not updated by Renovate, so run rebar3 upgrade on these branches",
+      "matchManagers": ["rebar"],
+      "prBodyNotes": ["Run `rebar3 upgrade --all` on this branch and commit `rebar.lock` before merging."]
+    }
+  ]
+}
