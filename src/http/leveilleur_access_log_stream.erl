@@ -28,6 +28,9 @@ info(StreamID, {response, Status, Headers, Body}, #{next := Next0} = State) ->
 info(StreamID, {headers, Status, _} = Info, #{next := Next0} = State) ->
     {Commands, Next} = cowboy_stream:info(StreamID, Info, Next0),
     {Commands, State#{next => Next, status => status_integer(Status)}};
+info(StreamID, {switch_protocol, _, _, _} = Info, #{next := Next0} = State) ->
+    {Commands, Next} = cowboy_stream:info(StreamID, Info, Next0),
+    {Commands, State#{next => Next, status => 101}};
 info(StreamID, {'EXIT', _Pid, Reason} = Info, #{next := Next0} = State) ->
     {Commands, Next} = cowboy_stream:info(StreamID, Info, Next0),
     Status = case Reason of
