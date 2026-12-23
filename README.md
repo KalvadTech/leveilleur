@@ -92,6 +92,8 @@ docker exec leveilleur \
 
 An admin key can also include the `admin` scope. API keys are shown once. Only hashes are stored.
 
+The CLI talks to the node over Erlang distribution. Distribution and epmd listen on `127.0.0.1` only. The node creates a random cookie in `$HOME/.erlang.cookie` on first start, and the CLI reads the same file. Set `RELX_COOKIE` to use a fixed cookie instead. Outside Docker, set `RELX_COOKIE` or create the cookie file before the first `bin/leveilleur daemon`, because the start script pings the node with the cookie it finds at startup.
+
 ## Releases
 
 Version tags trigger the release workflow. It runs formatting, lint, compile, tests, xref, and the release build before publishing to GHCR.

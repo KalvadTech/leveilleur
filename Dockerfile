@@ -34,7 +34,8 @@ COPY --from=builder --chown=leveilleur:leveilleur /app/_build/prod/rel/leveilleu
 
 ENV PORT=8080 \
     DATA_DIR=/data \
-    HOME=/opt/leveilleur
+    HOME=/opt/leveilleur \
+    ERL_EPMD_ADDRESS=127.0.0.1
 
 USER leveilleur
 WORKDIR /opt/leveilleur

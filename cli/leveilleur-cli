@@ -11,10 +11,13 @@ if [ ! -x "$ERL_CALL" ]; then
 fi
 
 NODE=${RELEASE_NODE:-leveilleur@localhost}
-COOKIE=${RELX_COOKIE:-leveilleur}
 
 call_cli() {
-    printf '%s\n' "$1" | "$ERL_CALL" -sname "$NODE" -c "$COOKIE" -timeout 60 -e
+    if [ -n "${RELX_COOKIE:-}" ]; then
+        printf '%s\n' "$1" | "$ERL_CALL" -sname "$NODE" -c "$RELX_COOKIE" -timeout 60 -e
+    else
+        printf '%s\n' "$1" | "$ERL_CALL" -sname "$NODE" -timeout 60 -e
+    fi
 }
 
 print_token() {
