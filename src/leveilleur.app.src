@@ -3,7 +3,7 @@
     {vsn, "0.1.0"},
     {registered, [
         leveilleur_sup,
-        leveilleur_store,
+        leveilleur_mnesia,
         leveilleur_scheduler,
         leveilleur_alerter,
         leveilleur_flusher

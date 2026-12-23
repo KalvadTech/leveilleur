@@ -8,7 +8,7 @@ start_link() ->
 
 init([]) ->
     Children = [
-        child(leveilleur_store, worker),
+        child(leveilleur_mnesia, worker),
         child(leveilleur_sentry, worker),
         child(leveilleur_probe_sup, supervisor),
         child(leveilleur_scheduler, worker),

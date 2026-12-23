@@ -37,7 +37,7 @@
 ]).
 
 start_link() ->
-    gen_server:start_link({local, leveilleur_store}, ?MODULE, [], []).
+    gen_server:start_link({local, ?MODULE}, ?MODULE, [], []).
 
 init([]) ->
     process_flag(trap_exit, true),

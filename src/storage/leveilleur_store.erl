@@ -2,11 +2,6 @@
 
 
 -export([
-    start_link/0,
-    init/1,
-    handle_call/3,
-    handle_cast/2,
-    handle_info/2,
     healthy/0,
     all/1,
     read/2,
@@ -36,16 +31,6 @@
     latest_statuses/0
 ]).
 
-
-start_link() -> leveilleur_mnesia:start_link().
-
-init(A1) -> leveilleur_mnesia:init(A1).
-
-handle_call(A1, A2, A3) -> leveilleur_mnesia:handle_call(A1, A2, A3).
-
-handle_cast(A1, A2) -> leveilleur_mnesia:handle_cast(A1, A2).
-
-handle_info(A1, A2) -> leveilleur_mnesia:handle_info(A1, A2).
 
 healthy() -> leveilleur_mnesia:healthy().
 
