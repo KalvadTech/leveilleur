@@ -1,0 +1,219 @@
+-module(leveilleur_live_access_tests).
+
+-include_lib("eunit/include/eunit.hrl").
+
+-define(ADMIN_MARKER, <<"CONTROL PLANE">>).
+
+live_access_test_() ->
+    {setup, fun setup/0, fun cleanup/1, fun(State) ->
+        {inorder, [
+            {"anonymous HTTP to an admin page redirects", fun() -> anonymous_http(State) end},
+            {"anonymous HTTP with an empty segment redirects", fun() ->
+                anonymous_empty_segment(State)
+            end},
+            {"anonymous HTTP with an encoded segment redirects", fun() ->
+                anonymous_encoded_segment(State)
+            end},
+            {"anonymous WebSocket navigate to admin is refused", fun() ->
+                anonymous_navigate(State)
+            end},
+            {"anonymous WebSocket navigate to the wallboard is refused", fun() ->
+                anonymous_wallboard(State)
+            end},
+            {"read-only WebSocket navigate to admin is refused", fun() ->
+                reader_navigate(State)
+            end},
+            {"admin WebSocket navigate to admin works", fun() -> admin_navigate(State) end}
+        ]}
+    end}.
+
+anonymous_http(#{port := Port}) ->
+    {Status, Headers, Body} = http_get(Port, <<"/admin/settings">>, undefined),
+    ?assertEqual(302, Status),
+    ?assertMatch(<<"/login?next=", _/binary>>, maps:get(<<"location">>, Headers)),
+    ?assertEqual(nomatch, binary:match(Body, ?ADMIN_MARKER)).
+
+anonymous_empty_segment(#{port := Port}) ->
+    {Status, _Headers, Body} = http_get(Port, <<"//admin/settings">>, undefined),
+    ?assertNotEqual(200, Status),
+    ?assertEqual(nomatch, binary:match(Body, ?ADMIN_MARKER)).
+
+anonymous_encoded_segment(#{port := Port}) ->
+    {Status, _Headers, Body} = http_get(Port, <<"/%61dmin/settings">>, undefined),
+    ?assertNotEqual(200, Status),
+    ?assertEqual(nomatch, binary:match(Body, ?ADMIN_MARKER)).
+
+anonymous_navigate(#{port := Port}) ->
+    Frames = navigate(Port, undefined, <<"/status/missing">>, <<"/admin/settings">>),
+    ?assertEqual(nomatch, binary:match(Frames, ?ADMIN_MARKER)),
+    ?assertNotEqual(nomatch, binary:match(Frames, <<"/login?next=">>)).
+
+anonymous_wallboard(#{port := Port}) ->
+    Frames = navigate(Port, undefined, <<"/status/missing">>, <<"/">>),
+    ?assertNotEqual(nomatch, binary:match(Frames, <<"/login?next=">>)).
+
+reader_navigate(#{port := Port, reader := Cookie}) ->
+    Frames = navigate(Port, Cookie, <<"/">>, <<"/admin/settings">>),
+    ?assertEqual(nomatch, binary:match(Frames, ?ADMIN_MARKER)).
+
+admin_navigate(#{port := Port, admin := Cookie}) ->
+    Frames = navigate(Port, Cookie, <<"/">>, <<"/admin/settings">>),
+    ?assertNotEqual(nomatch, binary:match(Frames, ?ADMIN_MARKER)).
+
+navigate(Port, Cookie, From, To) ->
+    Socket = ws_connect(Port, Cookie, From),
+    _ = drain(Socket, 500),
+    Frame = iolist_to_binary(json:encode([<<"navigate">>, #{<<"path">> => To, <<"qs">> => <<>>}])),
+    ok = gen_tcp:send(Socket, ws_frame(Frame)),
+    Frames = drain(Socket, 1500),
+    ok = gen_tcp:close(Socket),
+    Frames.
+
+http_get(Port, Path, Cookie) ->
+    {ok, Socket} = gen_tcp:connect({127, 0, 0, 1}, Port, [binary, {active, false}]),
+    ok = gen_tcp:send(Socket, [
+        <<"GET ">>,
+        Path,
+        <<" HTTP/1.1\r\nHost: ">>,
+        host(Port),
+        <<"\r\nConnection: close\r\n">>,
+        cookie_header(Cookie),
+        <<"\r\n">>
+    ]),
+    Response = recv_all(Socket, <<>>),
+    ok = gen_tcp:close(Socket),
+    [Head, Body] = binary:split(Response, <<"\r\n\r\n">>),
+    [StatusLine | HeaderLines] = binary:split(Head, <<"\r\n">>, [global]),
+    [_, Code | _] = binary:split(StatusLine, <<" ">>, [global]),
+    Headers = maps:from_list([header(Line) || Line <- HeaderLines]),
+    {binary_to_integer(Code), Headers, Body}.
+
+header(Line) ->
+    [Name, Value] = binary:split(Line, <<": ">>),
+    {string:lowercase(Name), Value}.
+
+recv_all(Socket, Acc) ->
+    case gen_tcp:recv(Socket, 0, 5000) of
+        {ok, Data} -> recv_all(Socket, <<Acc/binary, Data/binary>>);
+        {error, closed} -> Acc
+    end.
+
+ws_connect(Port, Cookie, AzPath) ->
+    {ok, Socket} = gen_tcp:connect({127, 0, 0, 1}, Port, [binary, {active, false}]),
+    Key = base64:encode(crypto:strong_rand_bytes(16)),
+    Qs = uri_string:compose_query([{<<"_az_path">>, AzPath}]),
+    ok = gen_tcp:send(Socket, [
+        <<"GET /ws?">>,
+        Qs,
+        <<" HTTP/1.1\r\nHost: ">>,
+        host(Port),
+        <<"\r\nOrigin: http://">>,
+        host(Port),
+        <<"\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\n">>,
+        <<"Sec-WebSocket-Key: ">>,
+        Key,
+        <<"\r\n">>,
+        cookie_header(Cookie),
+        <<"\r\n">>
+    ]),
+    {ok, Head} = recv_head(Socket, <<>>),
+    ?assertMatch(<<"HTTP/1.1 101", _/binary>>, Head),
+    Socket.
+
+recv_head(Socket, Acc) ->
+    case binary:match(Acc, <<"\r\n\r\n">>) of
+        {Pos, 4} ->
+            <<Head:Pos/binary, _/binary>> = Acc,
+            {ok, Head};
+        nomatch ->
+            {ok, Data} = gen_tcp:recv(Socket, 0, 5000),
+            recv_head(Socket, <<Acc/binary, Data/binary>>)
+    end.
+
+drain(Socket, Timeout) ->
+    drain(Socket, Timeout, <<>>).
+
+drain(Socket, Timeout, Acc) ->
+    case gen_tcp:recv(Socket, 0, Timeout) of
+        {ok, Data} -> drain(Socket, Timeout, <<Acc/binary, Data/binary>>);
+        {error, _} -> Acc
+    end.
+
+ws_frame(Payload) ->
+    Mask = crypto:strong_rand_bytes(4),
+    Size = byte_size(Payload),
+    Length =
+        case Size of
+            _ when Size < 126 -> <<1:1, Size:7>>;
+            _ when Size < 65536 -> <<1:1, 126:7, Size:16>>;
+            _ -> <<1:1, 127:7, Size:64>>
+        end,
+    <<1:1, 0:3, 1:4, Length/binary, Mask/binary, (mask(Payload, Mask))/binary>>.
+
+mask(Payload, <<M1, M2, M3, M4>>) ->
+    Keys = {M1, M2, M3, M4},
+    {Masked, _} = lists:mapfoldl(
+        fun(Byte, I) -> {Byte bxor element((I rem 4) + 1, Keys), I + 1} end,
+        0,
+        binary_to_list(Payload)
+    ),
+    list_to_binary(Masked).
+
+host(Port) -> <<"127.0.0.1:", (integer_to_binary(Port))/binary>>.
+
+cookie_header(undefined) -> <<>>;
+cookie_header(Token) -> [<<"Cookie: lv_session=">>, Token, <<"\r\n">>].
+
+session(Sub) ->
+    {ok, Token, _Csrf, _ExpiresAt} = leveilleur_sessions:create_session(#{<<"sub">> => Sub}),
+    Token.
+
+setup() ->
+    Dir = filename:join(
+        "/tmp", "leveilleur-live-access-" ++ integer_to_list(erlang:unique_integer([positive]))
+    ),
+    PreviousDataDir = os:getenv("DATA_DIR"),
+    PreviousMnesiaDir = application:get_env(mnesia, dir),
+    PreviousPort = os:getenv("PORT"),
+    Port = free_port(),
+    true = os:putenv("DATA_DIR", Dir),
+    true = os:putenv("PORT", integer_to_list(Port)),
+    ok = filelib:ensure_path(Dir),
+    {ok, _} = application:ensure_all_started(leveilleur),
+    {ok, _} = leveilleur_local_auth:create(<<"admin">>, <<"correct horse battery">>),
+    {ok, _} = leveilleur_local_auth:create(<<"reader">>, <<"correct horse battery">>),
+    #{
+        port => Port,
+        data_dir => Dir,
+        admin => session(<<"local:admin">>),
+        reader => session(<<"local:reader">>),
+        previous_data_dir => PreviousDataDir,
+        previous_mnesia_dir => PreviousMnesiaDir,
+        previous_port => PreviousPort
+    }.
+
+cleanup(State) ->
+    _ = application:stop(leveilleur),
+    _ = leveilleur_http:stop(),
+    case whereis(leveilleur_backup_sup) of
+        undefined -> ok;
+        _ -> supervisor:stop(leveilleur_backup_sup)
+    end,
+    _ = application:stop(mnesia),
+    restore_env("DATA_DIR", maps:get(previous_data_dir, State)),
+    restore_env("PORT", maps:get(previous_port, State)),
+    case maps:get(previous_mnesia_dir, State) of
+        undefined -> application:unset_env(mnesia, dir);
+        {ok, MnesiaDir} -> application:set_env(mnesia, dir, MnesiaDir)
+    end,
+    _ = file:del_dir_r(maps:get(data_dir, State)),
+    ok.
+
+restore_env(Name, false) -> os:unsetenv(Name);
+restore_env(Name, Value) -> os:putenv(Name, Value).
+
+free_port() ->
+    {ok, Socket} = gen_tcp:listen(0, [{ip, {127, 0, 0, 1}}]),
+    {ok, Port} = inet:port(Socket),
+    ok = gen_tcp:close(Socket),
+    Port.

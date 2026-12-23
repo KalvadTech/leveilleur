@@ -79,52 +79,52 @@ arizona_routes() ->
         {live, <<"/">>, leveilleur_wallboard_view, #{
             layouts => Layout,
             bindings => #{id => <<"wallboard">>, title => <<"Le Veilleur">>},
-            middlewares => [Extract]
+            middlewares => [{leveilleur_access_middleware, live_wallboard}, Extract]
         }},
         {live, <<"/status/:slug">>, leveilleur_status_view, #{
             layouts => Layout,
             bindings => #{id => <<"status">>, title => <<"Status - Le Veilleur">>},
-            middlewares => [Extract]
+            middlewares => [{leveilleur_access_middleware, live_status}, Extract]
         }},
         {live, <<"/admin/monitors">>, leveilleur_admin_view, #{
             layouts => Layout,
             bindings => #{id => <<"admin-monitors">>, title => <<"Monitors - Le Veilleur">>, tab => monitors},
-            middlewares => [Extract]
+            middlewares => [{leveilleur_access_middleware, live_admin}, Extract]
         }},
         {live, <<"/admin/projects">>, leveilleur_admin_view, #{
             layouts => Layout,
             bindings => #{id => <<"admin-projects">>, title => <<"Projects - Le Veilleur">>, tab => projects},
-            middlewares => [Extract]
+            middlewares => [{leveilleur_access_middleware, live_admin}, Extract]
         }},
         {live, <<"/admin/alert-channels">>, leveilleur_admin_view, #{
             layouts => Layout,
             bindings => #{id => <<"admin-channels">>, title => <<"Alert Channels - Le Veilleur">>, tab => channels},
-            middlewares => [Extract]
+            middlewares => [{leveilleur_access_middleware, live_admin}, Extract]
         }},
         {live, <<"/admin/settings">>, leveilleur_admin_view, #{
             layouts => Layout,
             bindings => #{id => <<"admin-settings">>, title => <<"Settings - Le Veilleur">>, tab => settings},
-            middlewares => [Extract]
+            middlewares => [{leveilleur_access_middleware, live_admin}, Extract]
         }},
         {live, <<"/admin/backups">>, leveilleur_admin_view, #{
             layouts => Layout,
             bindings => #{id => <<"admin-backups">>, title => <<"Backups - Le Veilleur">>, tab => backups},
-            middlewares => [Extract]
+            middlewares => [{leveilleur_access_middleware, live_admin}, Extract]
         }},
         {live, <<"/admin/monitors/new">>, leveilleur_monitor_form_view, #{
             layouts => Layout,
             bindings => #{id => <<"monitor-new">>, title => <<"New Monitor - Le Veilleur">>},
-            middlewares => [Extract]
+            middlewares => [{leveilleur_access_middleware, live_admin}, Extract]
         }},
         {live, <<"/admin/monitors/:id/edit">>, leveilleur_monitor_form_view, #{
             layouts => Layout,
             bindings => #{id => <<"monitor-edit">>, title => <<"Edit Monitor - Le Veilleur">>},
-            middlewares => [Extract]
+            middlewares => [{leveilleur_access_middleware, live_admin}, Extract]
         }},
         {live, <<"/monitors/:id">>, leveilleur_monitor_details_view, #{
             layouts => Layout,
             bindings => #{id => <<"monitor-details">>, title => <<"Monitor Details - Le Veilleur">>},
-            middlewares => [Extract]
+            middlewares => [{leveilleur_access_middleware, live_wallboard}, Extract]
         }},
         {mcp, <<"/mcp">>, leveilleur_mcp, #{
             auth => {leveilleur_mcp, authorize},
