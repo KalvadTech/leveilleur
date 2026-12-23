@@ -12,17 +12,27 @@ start_link() ->
 sync() ->
     gen_server:cast(?MODULE, sync).
 
+%% The probe runs in the caller, so a slow check does not block the scheduler.
 check_now(MonitorId) ->
-    gen_server:call(?MODULE, {check_now, MonitorId}, 70000).
+    case gen_server:call(?MODULE, {prober, MonitorId}) of
+        {ok, Pid} ->
+            try
+                leveilleur_prober:check_now(Pid)
+            catch
+                exit:{Reason, _} when Reason =:= noproc; Reason =:= normal; Reason =:= shutdown ->
+                    check_without_prober(MonitorId)
+            end;
+        undefined -> check_without_prober(MonitorId)
+    end.
 
 init([]) ->
     {ok, _} = mnesia:subscribe({table, monitor, detailed}),
     {ok, reconcile(#{})}.
 
-handle_call({check_now, MonitorId}, _From, State) ->
+handle_call({prober, MonitorId}, _From, State) ->
     Reply = case maps:get(MonitorId, State, undefined) of
-        #{pid := Pid} -> leveilleur_prober:check_now(Pid);
-        undefined -> check_without_prober(MonitorId)
+        #{pid := Pid} -> {ok, Pid};
+        undefined -> undefined
     end,
     {reply, Reply, State};
 handle_call(_Request, _From, State) ->
