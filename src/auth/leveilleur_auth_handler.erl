@@ -214,7 +214,7 @@ login_page(Error, Next) ->
         true -> {
             <<"Sign in with your identity provider or a local account.">>,
             [
-                <<"<a class=\"button primary block login-sso\" href=\"">>, escape(oidc_login(Next)), <<"\">Continue with single sign-on</a>">>,
+                <<"<a class=\"button primary block login-sso\" href=\"">>, escape(oidc_login(Next)), <<"\">Continue with ">>, escape(oidc_name()), <<"</a>">>,
                 <<"<div class=\"login-divider\"><span>or</span></div>">>
             ],
             <<"button secondary block">>,
@@ -268,6 +268,12 @@ read_form(Req, Length) ->
         cowboy_req:read_urlencoded_body(Req, #{length => Length, period => 10000})
     catch
         exit:{request_error, _, _} -> {error, Req}
+    end.
+
+oidc_name() ->
+    case leveilleur_store:setting(oidc, #{}) of
+        #{name := Name} when is_binary(Name), Name =/= <<>> -> Name;
+        _ -> <<"single sign-on">>
     end.
 
 oidc_login(Next) -> <<"/auth/oidc/login?next=", (uri_string:quote(safe_next(Next)))/binary>>.

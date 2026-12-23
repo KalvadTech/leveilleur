@@ -230,6 +230,16 @@ normalize_oidc(Input) ->
     Issuer = leveilleur_validate:url(required_binary(issuer, Input, Previous), <<"issuer">>),
     ClientId = required_binary(client_id, Input, Previous),
     ClientSecret = keep_secret(client_secret, Input, Previous),
+    Name = case leveilleur_util:get(name, Input, maps:get(name, Previous, <<>>)) of
+        undefined -> <<>>;
+        NameValue when is_binary(NameValue) ->
+            Trimmed = string:trim(NameValue),
+            case string:length(Trimmed) =< 64 of
+                true -> Trimmed;
+                false -> erlang:throw({invalid, <<"name">>, <<"must be 64 characters or fewer">>})
+            end;
+        _ -> erlang:throw({invalid, <<"name">>, <<"must be text">>})
+    end,
     RedirectUri = optional_binary(leveilleur_util:get(redirect_uri, Input, maps:get(redirect_uri, Previous, <<>>))),
     AdminGroup = case leveilleur_util:get(admin_group, Input, maps:get(admin_group, Previous, <<>>)) of
         undefined -> <<>>;
@@ -242,6 +252,7 @@ normalize_oidc(Input) ->
         _ -> erlang:throw({invalid, <<"scopes">>, <<"must be a space-separated list">>})
     end,
     #{
+        name => Name,
         issuer => Issuer,
         client_id => ClientId,
         client_secret => ClientSecret,

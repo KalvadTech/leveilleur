@@ -26,7 +26,8 @@ live_access_test_() ->
             end},
             {"admin WebSocket navigate to admin works", fun() -> admin_navigate(State) end},
             {"OIDC keeps the login choice", fun() -> oidc_login_choice(State) end},
-            {"OIDC only skips the login choice", fun() -> oidc_only_login(State) end}
+            {"OIDC only skips the login choice", fun() -> oidc_only_login(State) end},
+            {"OIDC button shows the provider name", fun() -> oidc_button_name(State) end}
         ]}
     end}.
 
@@ -74,6 +75,15 @@ oidc_login_choice(#{port := Port}) ->
         ?assertNotEqual(
             nomatch, binary:match(Body, <<"/auth/oidc/login?next=%2Fadmin%2Fsettings">>)
         )
+    end).
+
+oidc_button_name(#{port := Port}) ->
+    with_oidc(fun() ->
+        {200, _, Default} = http_get(Port, <<"/login">>, undefined),
+        ?assertNotEqual(nomatch, binary:match(Default, <<">Continue with single sign-on</a>">>)),
+        {ok, _} = leveilleur_service:update_setting(oidc, #{name => <<"  Acme <ID>  ">>}),
+        {200, _, Named} = http_get(Port, <<"/login">>, undefined),
+        ?assertNotEqual(nomatch, binary:match(Named, <<">Continue with Acme &lt;ID&gt;</a>">>))
     end).
 
 oidc_only_login(#{port := Port}) ->

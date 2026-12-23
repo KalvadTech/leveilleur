@@ -14,6 +14,10 @@ settings(Bindings) ->
             {h2, [], [<<"OIDC">>]},
             {form, [{id, <<"oidc-form">>}, {class, <<"form-grid">>}, {az_submit, arizona_js:push_event(<<"save_oidc">>)}], [
                 {'div', [{class, <<"field wide">>}], [
+                    {label, [{for, <<"oidc-name">>}], [<<"Display name">>]},
+                    {input, [{id, <<"oidc-name">>}, {name, <<"name">>}, {value, oidc(name, Bindings)}, {maxlength, 64}, {placeholder, <<"Single sign-on">>}]}
+                ]},
+                {'div', [{class, <<"field wide">>}], [
                     {label, [{for, <<"oidc-issuer">>}], [<<"Issuer URL">>]},
                     {input, [{id, <<"oidc-issuer">>}, {name, <<"issuer">>}, {type, <<"url">>}, {value, oidc(issuer, Bindings)}, {required, true}]}
                 ]},
