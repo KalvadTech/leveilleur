@@ -3,7 +3,7 @@
 
 -include("leveilleur.hrl").
 
--export([start_link/0, test_channel/1]).
+-export([start_link/0, test_channel/1, deliver/2]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2]).
 
 start_link() ->
@@ -100,11 +100,28 @@ dispatch(Channel, Monitor, Result, Rule, Action) ->
                 latency_ms => Result#check_result.latency_ms,
                 checked_at => element(2, Result#check_result.key)
             },
-            _ = spawn(fun() ->
-                case leveilleur_alert_channel:test(Channel, Event) of
-                    ok -> ok;
-                    {error, Reason} -> logger:error("alert delivery failed for ~s: ~0tp", [Channel#alert_channel.name, Reason])
-                end
-            end),
+            _ = spawn(fun() -> deliver(Channel, Event) end),
             ok
+    end.
+
+deliver(Channel, Event) ->
+    deliver(Channel, Event, application:get_env(leveilleur, alert_retry_delays_ms, [30000, 120000, 600000])).
+
+%% The alert state is already saved as sent, so a lost delivery would not be
+%% tried again until the next repeat, or never when repeat is off.
+deliver(Channel, Event, Delays) ->
+    case leveilleur_alert_channel:test(Channel, Event) of
+        ok -> ok;
+        {error, Reason} ->
+            case Delays of
+                [] ->
+                    logger:error("alert delivery failed for ~s: ~0tp", [Channel#alert_channel.name, Reason]);
+                [Delay | Rest] ->
+                    logger:warning("alert delivery failed for ~s, retrying in ~b ms: ~0tp", [Channel#alert_channel.name, Delay, Reason]),
+                    timer:sleep(Delay),
+                    case leveilleur_store:read(alert_channel, Channel#alert_channel.id) of
+                        {ok, Current} -> deliver(Current, Event, Rest);
+                        {error, not_found} -> ok
+                    end
+            end
     end.
