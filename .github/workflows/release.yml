@@ -42,17 +42,55 @@ jobs:
 
   package:
     needs: verify
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/kalvadtech/leveilleur:${{ github.ref_name }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build image
+        run: docker build --tag "$IMAGE" .
+      - name: Smoke test image
+        run: |
+          docker run -d --name smoke -p 127.0.0.1:8080:8080 -v smoke-data:/data "$IMAGE"
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/healthz; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/healthz
+          docker exec smoke /opt/leveilleur/bin/leveilleur-cli api-key create smoke read > /dev/null
+          docker exec smoke /opt/leveilleur/bin/leveilleur-cli backup create
+      - name: Show smoke test logs
+        if: failure()
+        run: docker logs smoke
+      - name: Log in to GHCR
+        run: printf '%s' "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - name: Publish image
+        run: docker push "$IMAGE"
+
+  manifest:
+    needs: package
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Build image
-        run: docker build --tag ghcr.io/kalvadtech/leveilleur:${GITHUB_REF_NAME} --tag ghcr.io/kalvadtech/leveilleur:latest .
       - name: Log in to GHCR
         run: printf '%s' "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-      - name: Publish version tag
-        run: docker push ghcr.io/kalvadtech/leveilleur:${GITHUB_REF_NAME}
-      - name: Publish latest tag
-        run: docker push ghcr.io/kalvadtech/leveilleur:latest
+      - name: Publish multi-arch tags
+        run: |
+          IMAGE=ghcr.io/kalvadtech/leveilleur
+          docker buildx imagetools create \
+            --tag "$IMAGE:${GITHUB_REF_NAME}" \
+            --tag "$IMAGE:latest" \
+            "$IMAGE:${GITHUB_REF_NAME}-amd64" \
+            "$IMAGE:${GITHUB_REF_NAME}-arm64"
