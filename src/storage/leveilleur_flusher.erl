@@ -3,10 +3,11 @@
 
 -include("leveilleur.hrl").
 
--export([start_link/0, run_now/0, flush/0]).
+-export([start_link/0, run_now/0, flush/0, maintain/1]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2]).
 
 -define(BATCH_SIZE, 5000).
+-define(DAY_MS, 86400000).
 
 start_link() ->
     gen_server:start_link({local, ?MODULE}, ?MODULE, [], []).
@@ -32,6 +33,11 @@ handle_info(flush, State) ->
         {ok, Count} when Count > 0 -> logger:info("flushed ~b check results to Parquet", [Count]);
         {ok, 0} -> ok;
         {error, Reason} -> logger:error("Parquet flush failed: ~0tp", [Reason])
+    end,
+    try maintain(erlang:system_time(millisecond)) of
+        ok -> ok
+    catch
+        Class:Error:Stack -> logger:error("Parquet maintenance failed: ~0tp", [{Class, Error, Stack}])
     end,
     _ = erlang:send_after(300000, self(), flush),
     {noreply, State};
@@ -75,6 +81,58 @@ write_groups([{Date, Rows} | Rest]) ->
 write_partition(Date, Rows) ->
     Directory = filename:join([leveilleur_util:data_dir(), "history", "date=" ++ Date]),
     ok = filelib:ensure_path(Directory),
+    write_file(Directory, Rows).
+
+%% A day is compacted once the flusher can no longer add rows to it: its last
+%% row is older than the Mnesia retention. Days older than
+%% history_retention_days are removed. Zero keeps them forever.
+maintain(Now) ->
+    RetentionMs = leveilleur_store:setting(retention_hours, 24) * 3600000,
+    KeepDays = leveilleur_store:setting(history_retention_days, 0),
+    leveilleur_history_archive:lock(fun() ->
+        lists:foreach(fun({Start, Dir}) ->
+            End = Start + ?DAY_MS,
+            Expired = KeepDays > 0 andalso End =< Now - KeepDays * ?DAY_MS,
+            Complete = End + RetentionMs =< Now,
+            case {Expired, Complete} of
+                {true, _} -> remove_partition(Dir);
+                {false, true} -> compact(Dir);
+                {false, false} -> ok
+            end
+        end, leveilleur_history_archive:partitions())
+    end).
+
+remove_partition(Dir) ->
+    case file:del_dir_r(Dir) of
+        ok -> logger:info("removed expired history partition ~s", [Dir]);
+        {error, Reason} -> logger:error("could not remove history partition ~s: ~0tp", [Dir, Reason])
+    end.
+
+compact(Dir) ->
+    case leveilleur_history_archive:files(Dir) of
+        [_, _ | _] = Files -> compact(Dir, Files);
+        _ -> ok
+    end.
+
+compact(Dir, Files) ->
+    Read = [leveilleur_parquet_reader:read_file(File) || File <- Files],
+    case [Reason || {error, Reason} <- Read] of
+        [] ->
+            Rows = maps:values(maps:from_list([
+                {Row#check_result.key, Row} || {ok, Results} <- Read, Row <- Results
+            ])),
+            case write_file(Dir, lists:sort(Rows)) of
+                ok ->
+                    lists:foreach(fun(File) -> ok = file:delete(File) end, Files),
+                    logger:info("compacted ~b history files in ~s", [length(Files), Dir]);
+                {error, Reason} ->
+                    logger:error("history compaction failed in ~s: ~0tp", [Dir, Reason])
+            end;
+        Errors ->
+            logger:error("history compaction skipped ~s: ~0tp", [Dir, Errors])
+    end.
+
+write_file(Directory, Rows) ->
     Name = io_lib:format("checks-~b-~s.parquet", [erlang:system_time(millisecond), leveilleur_util:token(6)]),
     Path = filename:join(Directory, lists:flatten(Name)),
     TempPath = Path ++ ".tmp",

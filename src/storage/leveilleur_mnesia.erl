@@ -155,6 +155,7 @@ create_indexes() ->
 
 defaults() ->
     ok = put_default(retention_hours, 24),
+    ok = put_default(history_retention_days, 0),
     ok = put_default(wallboard_public, false),
     ok = put_default(public_url, default_public_url()),
     ok = put_default(sentry, default_sentry()),

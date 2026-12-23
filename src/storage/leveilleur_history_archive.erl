@@ -2,7 +2,7 @@
 
 -include("leveilleur.hrl").
 
--export([range/3, partitions/0, files/1]).
+-export([range/3, partitions/0, files/1, lock/1]).
 
 -define(DAY_MS, 86400000).
 
@@ -21,6 +21,10 @@ range(MonitorId, SinceMs, Limit) ->
             Sorted = lists:sort(fun(A, B) -> A#check_result.key >= B#check_result.key end, maps:values(Merged)),
             lists:sublist(Sorted, Limit)
     end.
+
+%% Compaction deletes files, and a backup lists files before it reads them.
+lock(Fun) ->
+    global:trans({?MODULE, self()}, Fun, [node()]).
 
 partitions() ->
     Root = filename:join(leveilleur_util:data_dir(), "history"),

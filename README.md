@@ -313,7 +313,9 @@ Recent results stay in Mnesia for 24 hours by default. A background process writ
 $DATA_DIR/history/date=YYYY-MM-DD/
 ```
 
-Files are synced and renamed before Mnesia rows are deleted. History views and summary APIs read both Mnesia and Parquet. Duplicate results are removed by monitor ID and timestamp.
+Files are synced and renamed before Mnesia rows are deleted. History views and summary APIs read both Mnesia and Parquet, and only open the date folders inside the requested range. Duplicate results are removed by monitor ID and timestamp.
+
+Once no more rows can reach a day, its Parquet files are merged into one file. **History retention (days)** in **Admin > Settings > General**, or the `history_retention_days` setting, deletes older date folders. The default `0` keeps them forever.
 
 ## UI error reporting
 

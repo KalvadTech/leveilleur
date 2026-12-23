@@ -203,6 +203,7 @@ setting_key(<<"oidc">>) -> oidc;
 setting_key(<<"smtp_defaults">>) -> smtp_defaults;
 setting_key(<<"wallboard_public">>) -> wallboard_public;
 setting_key(<<"retention_hours">>) -> retention_hours;
+setting_key(<<"history_retention_days">>) -> history_retention_days;
 setting_key(_) -> undefined.
 
 data(Data) -> {200, #{<<"data">> => Data}}.

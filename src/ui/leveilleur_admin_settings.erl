@@ -139,6 +139,11 @@ settings(Bindings) ->
                     {label, [{for, <<"setting-retention">>}], [<<"Hot retention (hours)">>]},
                     {input, [{id, <<"setting-retention">>}, {name, <<"retention_hours">>}, {type, <<"number">>}, {min, 1}, {max, 8760}, {value, maps:get(retention_hours, ?get(settings), 24)}]}
                 ]},
+                {'div', [{class, <<"field narrow">>}], [
+                    {label, [{for, <<"setting-history-retention">>}], [<<"History retention (days)">>]},
+                    {input, [{id, <<"setting-history-retention">>}, {name, <<"history_retention_days">>}, {type, <<"number">>}, {min, 0}, {max, 36500}, {value, maps:get(history_retention_days, ?get(settings), 0)}]},
+                    {p, [{class, <<"muted">>}], [<<"Parquet history older than this is deleted. 0 keeps it forever.">>]}
+                ]},
                 {button, [{type, <<"submit">>}, {class, <<"button primary">>}], [<<"Save General Settings">>]}
             ]}
         ]},

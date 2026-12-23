@@ -18,7 +18,9 @@ create(Destination) ->
         ok = filelib:ensure_dir(ManifestFile),
         ok = mnesia:backup(BackupFile),
         ok = file:write_file(ManifestFile, manifest()),
-        ok = write_archive(Archive, ManifestFile, BackupFile, history_entries()),
+        ok = leveilleur_history_archive:lock(fun() ->
+            write_archive(Archive, ManifestFile, BackupFile, history_entries())
+        end),
         ok = sync_archive(Archive),
         ok = cleanup_work(Work),
         {ok, Archive}

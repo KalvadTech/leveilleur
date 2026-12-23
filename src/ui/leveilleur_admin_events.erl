@@ -126,7 +126,12 @@ authorized(<<"save_general">>, Payload, Bindings) ->
             case leveilleur_service:update_setting(wallboard_public, Public) of
                 {ok, _} ->
                     Hours = leveilleur_ui_form:integer(retention_hours, Payload, 24),
-                    finish(leveilleur_service:update_setting(retention_hours, Hours), Bindings, <<"General settings saved">>);
+                    case leveilleur_service:update_setting(retention_hours, Hours) of
+                        {ok, _} ->
+                            Days = leveilleur_ui_form:integer(history_retention_days, Payload, 0),
+                            finish(leveilleur_service:update_setting(history_retention_days, Days), Bindings, <<"General settings saved">>);
+                        {error, Reason} -> failure(Bindings, Reason)
+                    end;
                 {error, Reason} -> failure(Bindings, Reason)
             end;
         {error, Reason} -> failure(Bindings, Reason)

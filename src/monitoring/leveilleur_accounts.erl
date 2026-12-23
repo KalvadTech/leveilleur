@@ -48,7 +48,8 @@ settings() ->
         backup => leveilleur_backup_config:current(),
         wallboard_public => leveilleur_store:setting(wallboard_public, false),
         public_url => leveilleur_store:setting(public_url, <<>>),
-        retention_hours => leveilleur_store:setting(retention_hours, 24)
+        retention_hours => leveilleur_store:setting(retention_hours, 24),
+        history_retention_days => leveilleur_store:setting(history_retention_days, 0)
     }.
 
 update_setting(public_url, Value) ->
@@ -109,6 +110,14 @@ update_setting(retention_hours, Value) ->
             ok = leveilleur_store:put_setting(retention_hours, Hours),
             {ok, Hours};
         false -> {error, {invalid, <<"retention_hours">>, <<"must be between 1 and 8760">>}}
+    end;
+update_setting(history_retention_days, Value) ->
+    Days = leveilleur_util:integer(Value, -1),
+    case Days >= 0 andalso Days =< 36500 of
+        true ->
+            ok = leveilleur_store:put_setting(history_retention_days, Days),
+            {ok, Days};
+        false -> {error, {invalid, <<"history_retention_days">>, <<"must be between 0 and 36500">>}}
     end;
 update_setting(_, _) -> {error, {invalid, <<"setting">>, <<"unknown setting">>}}.
 
