@@ -5,6 +5,10 @@ RUN apk add --no-cache \
     build-base=0.5-r4 \
     git=2.56.1-r0
 
+ADD --checksum=sha256:e4946e0906c5116dc2fabf80ea4831adab69137b43c8aa1aed719d2e91093122 \
+    https://github.com/erlang/rebar3/releases/download/3.28.1/rebar3 /usr/local/bin/rebar3
+RUN chmod 755 /usr/local/bin/rebar3
+
 WORKDIR /app
 COPY rebar.config rebar.lock ./
 RUN rebar3 get-deps

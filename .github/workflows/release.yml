@@ -16,6 +16,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Install build tools
         run: apk add --no-cache bash=5.3.9-r2 build-base=0.5-r4 git=2.56.1-r0 tzdata=2026f-r0
+      - name: Install rebar3
+        run: |
+          wget -q -O /usr/local/bin/rebar3 https://github.com/erlang/rebar3/releases/download/3.28.1/rebar3
+          echo "e4946e0906c5116dc2fabf80ea4831adab69137b43c8aa1aed719d2e91093122  /usr/local/bin/rebar3" | sha256sum -c -
+          chmod 755 /usr/local/bin/rebar3
       - name: Check version
         run: |
           TAG="${GITHUB_REF_NAME#v}"
