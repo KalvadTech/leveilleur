@@ -4,6 +4,10 @@
 
 -export([init/2]).
 
+-ifdef(TEST).
+-export([safe_next/1]).
+-endif.
+
 init(Req0, State) ->
     Path = cowboy_req:path(Req0),
     Method = cowboy_req:method(Req0),
@@ -251,8 +255,17 @@ bootstrap_page(Error, Next) ->
 
 next(Req) -> safe_next(proplists:get_value(<<"next">>, cowboy_req:parse_qs(Req), <<"/">>)).
 
+%% Browsers read a backslash as a slash and drop tabs and newlines, so
+%% "/\\host" and "/\t/host" would both leave this origin.
 safe_next(<<"/", Rest/binary>> = Next) ->
-    case Rest of <<"/", _/binary>> -> <<"/">>; _ -> Next end;
+    case Rest of
+        <<"/", _/binary>> -> <<"/">>;
+        _ ->
+            case binary:match(Next, [<<"\\">>, <<"\t">>, <<"\r">>, <<"\n">>]) of
+                nomatch -> Next;
+                _ -> <<"/">>
+            end
+    end;
 safe_next(_) -> <<"/">>.
 
 escape(Value) ->
