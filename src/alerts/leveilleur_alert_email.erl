@@ -16,24 +16,31 @@ send(ChannelConfig, Event) ->
         <<"To: ">>, iolist_to_binary(lists:join(<<", ">>, Recipients)), <<"\r\n">>,
         <<"Subject: ">>, Subject, <<"\r\n">>,
         <<"MIME-Version: 1.0\r\n">>,
-        <<"Content-Type: multipart/alternative; boundary=\"", Boundary, "\"\r\n\r\n">>,
-        <<"--", Boundary, "\r\n">>,
+        <<"Content-Type: multipart/alternative; boundary=\"", Boundary/binary, "\"\r\n\r\n">>,
+        <<"--", Boundary/binary, "\r\n">>,
         <<"Content-Type: text/plain; charset=utf-8\r\n">>,
-        <<"Content-Transfer-Encoding: 8bit\r\n\r\n">>,
-        leveilleur_alert_template:text(Event),
-        <<"\r\n--", Boundary, "\r\n">>,
+        <<"Content-Transfer-Encoding: base64\r\n\r\n">>,
+        body(leveilleur_alert_template:text(Event)),
+        <<"\r\n--", Boundary/binary, "\r\n">>,
         <<"Content-Type: text/html; charset=utf-8\r\n">>,
-        <<"Content-Transfer-Encoding: 8bit\r\n\r\n">>,
-        leveilleur_alert_template:html(Event),
-        <<"\r\n--", Boundary, "--\r\n">>
+        <<"Content-Transfer-Encoding: base64\r\n\r\n">>,
+        body(leveilleur_alert_template:html(Event)),
+        <<"\r\n--", Boundary/binary, "--\r\n">>
     ]),
     Email = {binary_to_list(From), [binary_to_list(To) || To <- Recipients], Message},
     Options = smtp_options(Config),
-    case gen_smtp_client:send(Email, Options) of
-        {ok, _Receipt} -> ok;
-        {error, Reason} -> {error, Reason};
-        Receipt when is_binary(Receipt) -> ok
+    case gen_smtp_client:send_blocking(Email, Options) of
+        Receipt when is_binary(Receipt) -> ok;
+        {error, Type, Details} -> {error, {Type, Details}};
+        {error, Reason} -> {error, Reason}
     end.
+
+%% SMTP limits lines to 998 bytes and many servers refuse bare line feeds.
+body(Content) ->
+    wrap(base64:encode(iolist_to_binary(Content))).
+
+wrap(<<Line:76/binary, Rest/binary>>) when Rest =/= <<>> -> [Line, <<"\r\n">> | wrap(Rest)];
+wrap(Rest) -> [Rest].
 
 smtp_options(Config) ->
     Base = [
