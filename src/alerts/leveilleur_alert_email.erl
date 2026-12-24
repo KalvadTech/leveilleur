@@ -43,12 +43,22 @@ wrap(<<Line:76/binary, Rest/binary>>) when Rest =/= <<>> -> [Line, <<"\r\n">> | 
 wrap(Rest) -> [Rest].
 
 smtp_options(Config) ->
+    Relay = binary_to_list(maps:get(relay, Config)),
+    Ssl = maps:get(ssl, Config, false),
+    SslOptions = [
+        {depth, 3},
+        {server_name_indication, Relay},
+        {cacerts, public_key:cacerts_get()},
+        {customize_hostname_check, [{match_fun, public_key:pkix_verify_hostname_match_fun(https)}]}
+    ],
     Base = [
-        {relay, binary_to_list(maps:get(relay, Config))},
+        {relay, Relay},
         {no_mx_lookups, true},
         {port, maps:get(port, Config, 587)},
         {tls, maps:get(tls, Config, if_available)},
-        {ssl, maps:get(ssl, Config, false)}
+        {ssl, Ssl},
+        {sockopts, case Ssl of true -> SslOptions; false -> [] end},
+        {tls_options, SslOptions}
     ],
     case maps:get(username, Config, <<>>) of
         <<>> -> Base;
