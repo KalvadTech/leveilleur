@@ -3,13 +3,17 @@
 
 -export([init/3, data/4, info/3, terminate/3, early_error/5]).
 
+%% arizona_cowboy keeps an ID already set under arizona_request_id, so its
+%% crash logs and error page show the same ID as this log. The key is not public
+%% API: leveilleur_request_id_tests fails if it stops working.
 init(StreamID, Req, Opts) ->
-    {Commands, Next} = cowboy_stream:init(StreamID, Req, Opts),
+    RequestId = leveilleur_util:token(6),
+    {Commands, Next} = cowboy_stream:init(StreamID, Req#{arizona_request_id => RequestId}, Opts),
     {Peer, _Port} = cowboy_req:peer(Req),
     State = #{
         next => Next,
         started => erlang:monotonic_time(microsecond),
-        request_id => leveilleur_util:token(6),
+        request_id => RequestId,
         method => cowboy_req:method(Req),
         path => cowboy_req:path(Req),
         peer => iolist_to_binary(inet:ntoa(Peer)),
