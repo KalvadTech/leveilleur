@@ -4,6 +4,10 @@
 
 -export([send/2]).
 
+-ifdef(TEST).
+-export([smtp_options/1]).
+-endif.
+
 send(ChannelConfig, Event) ->
     Defaults = leveilleur_store:setting(smtp_defaults, #{}),
     Config = maps:merge(Defaults, ChannelConfig),

@@ -4,6 +4,33 @@
 
 -include("leveilleur.hrl").
 
+smtp_options_test_() ->
+    [
+        {"passes TLS options for STARTTLS", fun smtp_tls_options/0},
+        {"passes TLS options for implicit TLS", fun smtp_ssl_options/0}
+    ].
+
+smtp_tls_options() ->
+    Options = leveilleur_alert_email:smtp_options(#{relay => <<"smtp.example.test">>}),
+    ?assertEqual([], proplists:get_value(sockopts, Options)),
+    assert_ssl_options(proplists:get_value(tls_options, Options), "smtp.example.test").
+
+smtp_ssl_options() ->
+    Options = leveilleur_alert_email:smtp_options(#{
+        relay => <<"smtp.example.test">>, ssl => true, tls => never
+    }),
+    ?assertEqual(true, proplists:get_value(ssl, Options)),
+    SslOptions = proplists:get_value(tls_options, Options),
+    ?assertEqual(SslOptions, proplists:get_value(sockopts, Options)),
+    assert_ssl_options(SslOptions, "smtp.example.test").
+
+assert_ssl_options(SslOptions, Relay) ->
+    ?assertEqual(3, proplists:get_value(depth, SslOptions)),
+    ?assertEqual(Relay, proplists:get_value(server_name_indication, SslOptions)),
+    ?assertNotEqual([], proplists:get_value(cacerts, SslOptions)),
+    [{match_fun, MatchFun}] = proplists:get_value(customize_hostname_check, SslOptions),
+    ?assert(is_function(MatchFun, 2)).
+
 alert_email_test_() ->
     {foreach, fun setup/0, fun cleanup/1, [
         fun(State) -> {"sends a multipart message", fun() -> delivered(State) end} end,
