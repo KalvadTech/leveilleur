@@ -38,10 +38,13 @@ RUN apk add --no-cache \
 
 COPY --from=builder --chown=leveilleur:leveilleur /app/_build/prod/rel/leveilleur /opt/leveilleur
 
+ARG VERSION=dev
+
 ENV PORT=8080 \
     DATA_DIR=/data \
     HOME=/opt/leveilleur \
-    ERL_EPMD_ADDRESS=127.0.0.1
+    ERL_EPMD_ADDRESS=127.0.0.1 \
+    VERSION=${VERSION}
 
 USER leveilleur
 WORKDIR /opt/leveilleur

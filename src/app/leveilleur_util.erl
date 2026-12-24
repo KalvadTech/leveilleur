@@ -20,6 +20,8 @@
     status_atom/1,
     scope_atoms/1,
     version/0,
+    asset_version/0,
+    static_path/1,
     user_agent/0,
     user_agent_header/0,
     with_user_agent/1
@@ -33,6 +35,17 @@ version() ->
         {ok, Vsn} -> binary(Vsn);
         undefined -> <<"unknown">>
     end.
+
+%% Goes into asset URLs, so only URL-safe characters are kept.
+asset_version() ->
+    Value = os:getenv("VERSION", "dev"),
+    case re:run(Value, "^[0-9A-Za-z._-]{1,64}$", [{capture, none}]) of
+        match -> list_to_binary(Value);
+        nomatch -> <<"dev">>
+    end.
+
+static_path(File) ->
+    <<"/static/", (asset_version())/binary, "/", File/binary>>.
 
 user_agent() ->
     <<"LeVeilleur/", (version())/binary>>.

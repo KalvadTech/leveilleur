@@ -24,7 +24,7 @@ start_listener() ->
         {"/login", leveilleur_auth_handler, []},
         {"/logout", leveilleur_auth_handler, []},
         {"/auth/oidc/[...]", leveilleur_auth_handler, []},
-        {"/static/[...]", cowboy_static, {priv_dir, leveilleur, "static"}},
+        {"/static/:version/[...]", leveilleur_static_handler, {priv_dir, leveilleur, "static"}},
         {"/[...]", leveilleur_not_found_handler, []}
     ]}]),
     ProtocolOptions = #{
@@ -133,5 +133,5 @@ arizona_routes() ->
             max_sessions => 100
         }},
         {ws, <<"/ws">>, #{}},
-        {asset, <<"/assets">>, {priv_dir, arizona, "static/assets/js"}}
+        {asset, <<"/assets">>, {priv_dir, arizona, "static/assets/js"}, #{cache_control => <<"no-cache">>}}
     ].

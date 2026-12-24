@@ -27,7 +27,15 @@ live_access_test_() ->
             {"admin WebSocket navigate to admin works", fun() -> admin_navigate(State) end},
             {"OIDC keeps the login choice", fun() -> oidc_login_choice(State) end},
             {"OIDC only skips the login choice", fun() -> oidc_only_login(State) end},
-            {"OIDC button shows the provider name", fun() -> oidc_button_name(State) end}
+            {"OIDC button shows the provider name", fun() -> oidc_button_name(State) end},
+            {"static files under the build version are cached for good", fun() ->
+                static_current_version(State)
+            end},
+            {"static files under another version are revalidated", fun() ->
+                static_other_version(State)
+            end},
+            {"a missing static file is not cached", fun() -> static_missing(State) end},
+            {"Arizona assets are revalidated", fun() -> arizona_assets(State) end}
         ]}
     end}.
 
@@ -85,6 +93,56 @@ oidc_button_name(#{port := Port}) ->
         {200, _, Named} = http_get(Port, <<"/login">>, undefined),
         ?assertNotEqual(nomatch, binary:match(Named, <<">Continue with Acme &lt;ID&gt;</a>">>))
     end).
+
+static_current_version(#{port := Port}) ->
+    with_version("abc123", fun() ->
+        {200, _, Login} = http_get(Port, <<"/login">>, undefined),
+        ?assertNotEqual(nomatch, binary:match(Login, <<"href=\"/static/abc123/app.css\"">>)),
+        {Status, Headers, _} = http_get(Port, <<"/static/abc123/app.css">>, undefined),
+        ?assertEqual(200, Status),
+        ?assertEqual(
+            <<"public, max-age=31536000, immutable">>, maps:get(<<"cache-control">>, Headers)
+        )
+    end).
+
+static_other_version(#{port := Port}) ->
+    with_version("abc123", fun() ->
+        {200, Headers, _} = http_get(Port, <<"/static/old456/app.css">>, undefined),
+        ?assertEqual(<<"no-cache">>, maps:get(<<"cache-control">>, Headers))
+    end),
+    with_version(false, fun() ->
+        ?assertEqual(<<"/static/dev/app.css">>, leveilleur_util:static_path(<<"app.css">>)),
+        {200, Headers, _} = http_get(Port, <<"/static/dev/app.css">>, undefined),
+        ?assertEqual(<<"no-cache">>, maps:get(<<"cache-control">>, Headers))
+    end),
+    with_version("a/../b", fun() ->
+        ?assertEqual(<<"/static/dev/app.css">>, leveilleur_util:static_path(<<"app.css">>))
+    end).
+
+static_missing(#{port := Port}) ->
+    with_version("abc123", fun() ->
+        {Status, Headers, _} = http_get(Port, <<"/static/abc123/missing.css">>, undefined),
+        ?assertEqual(404, Status),
+        ?assertNotEqual(
+            <<"public, max-age=31536000, immutable">>, maps:get(<<"cache-control">>, Headers, none)
+        )
+    end).
+
+arizona_assets(#{port := Port}) ->
+    {200, Headers, _} = http_get(Port, <<"/assets/arizona.min.js">>, undefined),
+    ?assertEqual(<<"no-cache">>, maps:get(<<"cache-control">>, Headers)).
+
+with_version(Version, Fun) ->
+    Previous = os:getenv("VERSION"),
+    case Version of
+        false -> os:unsetenv("VERSION");
+        _ -> os:putenv("VERSION", Version)
+    end,
+    try
+        Fun()
+    after
+        restore_env("VERSION", Previous)
+    end.
 
 oidc_only_login(#{port := Port}) ->
     Users = [U || K <- mnesia:dirty_all_keys(local_user), U <- mnesia:dirty_read(local_user, K)],

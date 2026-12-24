@@ -27,7 +27,7 @@ render(Status, RequestId) ->
                 {meta, [{name, <<"viewport">>}, {content, <<"width=device-width,initial-scale=1">>}]},
                 {meta, [{name, <<"color-scheme">>}, {content, <<"dark">>}]},
                 {title, [], [integer_to_binary(Status), <<" - Le Veilleur">>]},
-                {link, [{rel, <<"stylesheet">>}, {href, <<"/static/app.css">>}]}
+                {link, [{rel, <<"stylesheet">>}, {href, leveilleur_util:static_path(<<"app.css">>)}]}
             ]},
             {body, [{class, <<"error-page">>}], [
                 {main, [{class, <<"error-panel">>}], [

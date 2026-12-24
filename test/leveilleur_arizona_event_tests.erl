@@ -160,8 +160,10 @@ channel_medium() ->
 
 dark_layout() ->
     Html = render(leveilleur_layout, render, #{inner_content => <<"Content">>}),
-    assert_contains(Html, [<<"class=\"dark\"">>, <<"content=\"dark\"">>, <<"/static/live.js">>]),
-    assert_not_contains(Html, [<<"/static/app.js">>, <<"/static/theme.js">>, <<"dark light">>]).
+    assert_contains(Html, [
+        <<"class=\"dark\"">>, <<"content=\"dark\"">>, leveilleur_util:static_path(<<"live.js">>)
+    ]),
+    assert_not_contains(Html, [<<"/app.js">>, <<"/theme.js">>, <<"dark light">>]).
 
 logout_form() ->
     Html = render(leveilleur_ui_components, topbar, #{

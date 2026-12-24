@@ -177,7 +177,7 @@ welcome_page(Error) ->
     [
         <<"<!DOCTYPE html><html lang=\"en\" class=\"dark\"><head><meta charset=\"utf-8\">">>,
         <<"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">">>,
-        <<"<title>Welcome - Le Veilleur</title><link rel=\"stylesheet\" href=\"/static/app.css\">">>,
+        <<"<title>Welcome - Le Veilleur</title><link rel=\"stylesheet\" href=\"">>, stylesheet(), <<"\">">>,
         <<"</head><body class=\"login-body\"><main class=\"welcome-shell\">">>,
         <<"<div class=\"brand\"><span class=\"brand-dot up\"></span><span>Le Veilleur</span></div>">>,
         <<"<div class=\"welcome-heading\"><p class=\"eyebrow\">FIRST-RUN SETUP</p><h1>Start watching your infrastructure.</h1>">>,
@@ -225,7 +225,7 @@ login_page(Error, Next) ->
     [
         <<"<!DOCTYPE html><html lang=\"en\" class=\"dark\"><head><meta charset=\"utf-8\">">>,
         <<"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">">>,
-        <<"<title>Sign in - Le Veilleur</title><link rel=\"stylesheet\" href=\"/static/app.css\">">>,
+        <<"<title>Sign in - Le Veilleur</title><link rel=\"stylesheet\" href=\"">>, stylesheet(), <<"\">">>,
         <<"</head><body class=\"login-body\"><main class=\"login-card\">">>,
         <<"<div class=\"brand\"><span class=\"brand-dot up\"></span><span>Le Veilleur</span></div>">>,
         <<"<h1>Sign in</h1><p class=\"muted\">">>, Intro, <<"</p>">>,
@@ -248,7 +248,7 @@ bootstrap_page(Error, Next) ->
     [
         <<"<!DOCTYPE html><html lang=\"en\" class=\"dark\"><head><meta charset=\"utf-8\">">>,
         <<"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">">>,
-        <<"<title>Recovery sign in - Le Veilleur</title><link rel=\"stylesheet\" href=\"/static/app.css\">">>,
+        <<"<title>Recovery sign in - Le Veilleur</title><link rel=\"stylesheet\" href=\"">>, stylesheet(), <<"\">">>,
         <<"</head><body class=\"login-body\"><main class=\"login-card\">">>,
         <<"<div class=\"brand\"><span class=\"brand-dot up\"></span><span>Le Veilleur</span></div>">>,
         <<"<h1>Recovery sign in</h1><p class=\"muted\">Use the one-time token printed in the container log.</p>">>,
@@ -269,6 +269,8 @@ read_form(Req, Length) ->
     catch
         exit:{request_error, _, _} -> {error, Req}
     end.
+
+stylesheet() -> leveilleur_util:static_path(<<"app.css">>).
 
 oidc_name() ->
     case leveilleur_store:setting(oidc, #{}) of

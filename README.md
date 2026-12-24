@@ -70,6 +70,7 @@ PORT=9090 DATA_DIR="$PWD/_data" rebar3 shell
 - `SENTRY_DSN`: optional initial Sentry DSN.
 - `SENTRY_ENVIRONMENT`: initial environment, default `production`.
 - `SENTRY_RELEASE`: optional fixed release name. When unset, Sentry uses `leveilleur@` and the running version.
+- `VERSION`: build version put in static file URLs, default `dev`. Letters, digits, `.`, `_`, and `-` only, up to 64 characters. Files under the current version are cached for a year. Any other version, including `dev`, is checked again on each load.
 
 Sentry and OIDC settings are stored in Mnesia after startup. Runtime application configuration is not read from YAML, TOML, or JSON files.
 

@@ -26,7 +26,7 @@ html_error() ->
         <<"Request failed">>,
         <<"request-123">>,
         <<"The error has been logged.">>,
-        <<"/static/app.css">>,
+        leveilleur_util:static_path(<<"app.css">>),
         <<"Retry">>
     ]),
     ?assertEqual(nomatch, binary:match(Html, <<"<h1>Internal Server Error</h1>">>)).

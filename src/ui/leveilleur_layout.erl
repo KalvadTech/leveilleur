@@ -12,11 +12,11 @@ render(Bindings) ->
                 {meta, [{name, <<"viewport">>}, {content, <<"width=device-width,initial-scale=1">>}]},
                 {meta, [{name, <<"color-scheme">>}, {content, <<"dark">>}]},
                 {title, [], [?get(title, <<"Le Veilleur">>)]},
-                {link, [{rel, <<"stylesheet">>}, {href, <<"/static/app.css">>}]}
+                {link, [{rel, <<"stylesheet">>}, {href, leveilleur_util:static_path(<<"app.css">>)}]}
             ]},
             {body, [], [
                 ?inner_content,
-                {script, [{type, <<"module">>}, {src, <<"/static/live.js">>}], []}
+                {script, [{type, <<"module">>}, {src, leveilleur_util:static_path(<<"live.js">>)}], []}
             ]}
         ]}
     ]).
