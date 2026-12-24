@@ -84,8 +84,13 @@ request_base_url(Req) ->
     end,
     Host = cowboy_req:host(Req),
     Port = cowboy_req:port(Req),
-    DefaultPort = (Scheme =:= <<"https">> andalso Port =:= 443) orelse (Scheme =:= <<"http">> andalso Port =:= 80),
-    case DefaultPort of
+    %% Cowboy derives the port from the Host header and defaults it to 80 when
+    %% the header omits the port and the listener transport is plain TCP
+    %% (cowboy_http:default_port/1). This is the case behind a TLS-terminating
+    %% proxy, so treat 80 as "no port" even when the effective scheme is https.
+    %% Port 443 stays omitted only for https, its true default.
+    OmitPort = (Scheme =:= <<"https">> andalso Port =:= 443) orelse Port =:= 80,
+    case OmitPort of
         true -> <<Scheme/binary, "://", Host/binary>>;
         false -> <<Scheme/binary, "://", Host/binary, ":", (integer_to_binary(Port))/binary>>
     end.
