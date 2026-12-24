@@ -1,7 +1,7 @@
 -module(leveilleur_http).
 -behaviour(gen_server).
 
--export([start_link/0, stop/0]).
+-export([start_link/0, stop/0, arizona_options/1]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, terminate/2]).
 
 start_link() ->
@@ -36,7 +36,7 @@ start_listener() ->
     case cowboy:start_clear(leveilleur_http, [{port, leveilleur_util:port()}], ProtocolOptions) of
         {ok, _Pid} ->
             try
-                ok = arizona_cowboy_server:mount(leveilleur_http, #{routes => arizona_routes()}),
+                ok = arizona_cowboy_server:mount(leveilleur_http, arizona_options(arizona_routes())),
                 ok = leveilleur_oidc:reload(),
                 {ok, #{}}
             catch
@@ -71,6 +71,9 @@ wait_for_port(Port, Attempts) ->
             wait_for_port(Port, Attempts - 1);
         {error, Reason} -> {error, Reason}
     end.
+
+arizona_options(Routes) ->
+    #{routes => Routes, error_template => {leveilleur_error_page, live_error}}.
 
 arizona_routes() ->
     Extract = arizona_middleware:extract([path_bindings, params, cookies]),

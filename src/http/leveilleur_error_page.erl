@@ -1,7 +1,7 @@
 -module(leveilleur_error_page).
 -include_lib("arizona/include/arizona_stateless.hrl").
 
--export([response/4, render/2]).
+-export([response/4, render/2, live_error/1]).
 
 response(Status, Headers, Body, RequestId) when is_integer(Status), Status >= 500 ->
     case html_response(Headers) of
@@ -17,6 +17,10 @@ response(Status, Headers, Body, RequestId) when is_integer(Status), Status >= 50
     end;
 response(Status, Headers, Body, _RequestId) ->
     {Status, Headers, Body}.
+
+%% Arizona's error_template for a crash on a live page. Without one, Arizona
+%% answers plain text, which response/4 leaves alone.
+live_error(#{request_id := RequestId}) -> render(500, RequestId).
 
 render(Status, RequestId) ->
     ?html([
