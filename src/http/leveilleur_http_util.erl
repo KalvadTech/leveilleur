@@ -74,21 +74,25 @@ clear_session_cookie(Req) ->
 redirect_uri(Req) ->
     case leveilleur_store:setting(oidc, #{}) of
         #{redirect_uri := Uri} when is_binary(Uri), byte_size(Uri) > 0 -> Uri;
-        _ -> <<(request_base_url(Req))/binary, "/auth/oidc/callback">>
+        _ -> <<(base_url(Req))/binary, "/auth/oidc/callback">>
     end.
 
+base_url(Req) ->
+    case leveilleur_store:setting(public_url, <<>>) of
+        Url when is_binary(Url), byte_size(Url) > 0 -> Url;
+        _ -> request_base_url(Req)
+    end.
+
+%% The raw Host header has a port only when the client sent one. Cowboy's
+%% parsed port fills in the listener default, which is wrong behind a TLS
+%% proxy.
 request_base_url(Req) ->
     Scheme = case cowboy_req:header(<<"x-forwarded-proto">>, Req, cowboy_req:scheme(Req)) of
         <<"https", _/binary>> -> <<"https">>;
         _ -> cowboy_req:scheme(Req)
     end,
-    Host = cowboy_req:host(Req),
-    Port = cowboy_req:port(Req),
-    DefaultPort = (Scheme =:= <<"https">> andalso Port =:= 443) orelse (Scheme =:= <<"http">> andalso Port =:= 80),
-    case DefaultPort of
-        true -> <<Scheme/binary, "://", Host/binary>>;
-        false -> <<Scheme/binary, "://", Host/binary, ":", (integer_to_binary(Port))/binary>>
-    end.
+    Host = cowboy_req:header(<<"host">>, Req, cowboy_req:host(Req)),
+    <<Scheme/binary, "://", Host/binary>>.
 
 no_store() -> #{<<"cache-control">> => <<"no-store">>}.
 
