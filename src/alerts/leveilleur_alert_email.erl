@@ -45,6 +45,7 @@ wrap(Rest) -> [Rest].
 smtp_options(Config) ->
     Base = [
         {relay, binary_to_list(maps:get(relay, Config))},
+        {no_mx_lookups, true},
         {port, maps:get(port, Config, 587)},
         {tls, maps:get(tls, Config, if_available)},
         {ssl, maps:get(ssl, Config, false)}
