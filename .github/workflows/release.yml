@@ -69,7 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Build image
-        run: docker build --tag "$IMAGE" .
+        run: docker build --build-arg VERSION="$GITHUB_SHA" --tag "$IMAGE" .
       - name: Smoke test image
         run: |
           docker run -d --name smoke -p 127.0.0.1:8080:8080 -v smoke-data:/data "$IMAGE"
