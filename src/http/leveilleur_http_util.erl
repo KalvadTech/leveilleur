@@ -52,12 +52,17 @@ security_headers() ->
         <<"permissions-policy">> => <<"camera=(), microphone=(), geolocation=()">>
     }.
 
+%% Lax, not Strict: after an OIDC login the browser reaches the app through a
+%% redirect chain that starts on the identity provider, and drops Strict
+%% cookies for the whole chain. Links from alert emails hit the same problem.
+%% State changes are POSTs with a CSRF token or WebSocket events, which Lax
+%% still keeps from other sites.
 set_session_cookie(Token, ExpiresAt, Req) ->
     MaxAge = max(0, (ExpiresAt - erlang:system_time(millisecond)) div 1000),
     cowboy_req:set_resp_cookie(<<"lv_session">>, Token, Req, #{
         path => <<"/">>,
         http_only => true,
-        same_site => strict,
+        same_site => lax,
         secure => secure_request(Req),
         max_age => MaxAge
     }).
@@ -66,7 +71,7 @@ clear_session_cookie(Req) ->
     cowboy_req:set_resp_cookie(<<"lv_session">>, <<>>, Req, #{
         path => <<"/">>,
         http_only => true,
-        same_site => strict,
+        same_site => lax,
         secure => secure_request(Req),
         max_age => 0
     }).

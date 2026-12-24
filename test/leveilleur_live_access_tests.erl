@@ -35,7 +35,8 @@ live_access_test_() ->
                 static_other_version(State)
             end},
             {"a missing static file is not cached", fun() -> static_missing(State) end},
-            {"Arizona assets are revalidated", fun() -> arizona_assets(State) end}
+            {"Arizona assets are revalidated", fun() -> arizona_assets(State) end},
+            {"the session cookie is SameSite=Lax", fun() -> session_cookie_lax(State) end}
         ]}
     end}.
 
@@ -128,6 +129,18 @@ static_missing(#{port := Port}) ->
         )
     end).
 
+session_cookie_lax(#{port := Port}) ->
+    Body = uri_string:compose_query([
+        {<<"method">>, <<"local">>},
+        {<<"username">>, <<"admin">>},
+        {<<"password">>, <<"correct horse battery">>},
+        {<<"next">>, <<"/">>}
+    ]),
+    {303, Headers, _} = http_post(Port, <<"/login">>, Body),
+    Cookie = maps:get(<<"set-cookie">>, Headers),
+    ?assertMatch(<<"lv_session=", _/binary>>, Cookie),
+    ?assertNotEqual(nomatch, binary:match(Cookie, <<"SameSite=Lax">>)).
+
 arizona_assets(#{port := Port}) ->
     {200, Headers, _} = http_get(Port, <<"/assets/arizona.min.js">>, undefined),
     ?assertEqual(<<"no-cache">>, maps:get(<<"cache-control">>, Headers)).
@@ -179,8 +192,7 @@ navigate(Port, Cookie, From, To) ->
     Frames.
 
 http_get(Port, Path, Cookie) ->
-    {ok, Socket} = gen_tcp:connect({127, 0, 0, 1}, Port, [binary, {active, false}]),
-    ok = gen_tcp:send(Socket, [
+    http_request(Port, [
         <<"GET ">>,
         Path,
         <<" HTTP/1.1\r\nHost: ">>,
@@ -188,7 +200,24 @@ http_get(Port, Path, Cookie) ->
         <<"\r\nConnection: close\r\n">>,
         cookie_header(Cookie),
         <<"\r\n">>
-    ]),
+    ]).
+
+http_post(Port, Path, Body) ->
+    http_request(Port, [
+        <<"POST ">>,
+        Path,
+        <<" HTTP/1.1\r\nHost: ">>,
+        host(Port),
+        <<"\r\nConnection: close\r\nContent-Type: application/x-www-form-urlencoded\r\n">>,
+        <<"Content-Length: ">>,
+        integer_to_binary(byte_size(Body)),
+        <<"\r\n\r\n">>,
+        Body
+    ]).
+
+http_request(Port, Request) ->
+    {ok, Socket} = gen_tcp:connect({127, 0, 0, 1}, Port, [binary, {active, false}]),
+    ok = gen_tcp:send(Socket, Request),
     Response = recv_all(Socket, <<>>),
     ok = gen_tcp:close(Socket),
     [Head, Body] = binary:split(Response, <<"\r\n\r\n">>),
