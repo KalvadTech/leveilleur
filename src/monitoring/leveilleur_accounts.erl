@@ -86,11 +86,14 @@ update_setting(oidc, Value) when is_map(Value) ->
         {ok, leveilleur_dto:settings(#{oidc => Config})}
     end);
 update_setting(smtp_defaults, Value) when is_map(Value) ->
-    Previous = leveilleur_store:setting(smtp_defaults, #{}),
-    Config = normalize_smtp(Value, Previous),
-    ok = leveilleur_store:put_setting(smtp_defaults, Config),
-    ok = notify_change(),
-    {ok, leveilleur_dto:settings(#{smtp_defaults => Config})};
+    attempt(fun() ->
+        Previous = leveilleur_store:setting(smtp_defaults, #{}),
+        Config = normalize_smtp(Value, Previous),
+        _ = leveilleur_validate:ca_file(maps:get(tls_ca_file, Config, <<>>)),
+        ok = leveilleur_store:put_setting(smtp_defaults, Config),
+        ok = notify_change(),
+        {ok, leveilleur_dto:settings(#{smtp_defaults => Config})}
+    end);
 update_setting(backup, Value) ->
     case leveilleur_backup_config:update(Value) of
         {ok, Config} ->
@@ -286,6 +289,10 @@ smtp_key(<<"tls">>) -> tls;
 smtp_key(tls) -> tls;
 smtp_key(<<"ssl">>) -> ssl;
 smtp_key(ssl) -> ssl;
+smtp_key(<<"tls_hostname">>) -> tls_hostname;
+smtp_key(tls_hostname) -> tls_hostname;
+smtp_key(<<"tls_ca_file">>) -> tls_ca_file;
+smtp_key(tls_ca_file) -> tls_ca_file;
 smtp_key(_) -> undefined.
 
 scope_value(Value) when is_binary(Value) -> Value;

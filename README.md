@@ -304,6 +304,19 @@ Open **Admin > Alert Channels > Notification preview** to render an alert, recov
 
 The REST endpoint is `POST /api/v1/alert-channels/:id/preview` with `kind` set to `alert`, `recovery`, or `test`, and an optional `monitor_id` for test events.
 
+## SMTP TLS
+
+Email channels verify the SMTP server certificate by default. The trust store is the OS CA store unless `tls_ca_file` is set in the channel config or in `smtp_defaults`. Set `tls_ca_file` to a PEM bundle or a self-signed relay certificate to trust a private CA.
+
+Set `tls_hostname` when the relay address is an IP address or does not match the certificate name. The value is used for SNI and hostname verification.
+
+These options are available through the API:
+
+- `PUT /api/v1/alert-channels/:id` with `config.tls_ca_file` and `config.tls_hostname`.
+- `PUT /api/v1/settings/smtp_defaults` with `tls_ca_file` and `tls_hostname`.
+
+`tls => if_available` uses STARTTLS when the server advertises it. Certificate failures stop delivery and do not fall back to plaintext. Plaintext is used only when the server does not advertise STARTTLS. Set `tls => always` to refuse plaintext delivery in all cases.
+
 ## Badges
 
 Public projects serve health and 24h uptime badges without authentication. Private projects and monitors hidden from the status page require a session or read-scoped API key. Badge responses use SVG and can be embedded in other dashboards or README files.
