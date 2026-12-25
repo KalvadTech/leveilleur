@@ -68,7 +68,10 @@ wrap(Rest) -> [Rest].
 smtp_options(Config) ->
     Relay = binary_to_list(maps:get(relay, Config)),
     Ssl = maps:get(ssl, Config, false),
-    Tls = maps:get(tls, Config, if_available),
+    Tls = case Ssl of
+        true -> never;
+        false -> maps:get(tls, Config, if_available)
+    end,
     case tls_config(Config, Relay, Ssl, Tls) of
         {error, Reason} ->
             {error, Reason};

@@ -10,7 +10,14 @@ alert_email_test_() ->
         fun(State) -> {"sends a multipart message", fun() -> delivered(State) end} end,
         fun(State) -> {"reports a refused recipient", fun() -> refused(State) end} end,
         fun(State) ->
-            {"sends over STARTTLS with a custom CA and hostname", fun() -> starttls(State) end}
+            {"sends over STARTTLS with a custom CA and hostname", fun() ->
+                starttls(State, always)
+            end}
+        end,
+        fun(State) ->
+            {"sends over opportunistic STARTTLS when advertised", fun() ->
+                starttls(State, if_available)
+            end}
         end,
         fun(State) ->
             {"rejects an untrusted TLS relay certificate", fun() -> untrusted(State) end}
@@ -59,7 +66,7 @@ refused(#{port := Port, server := Server}) ->
     Server ! {mode, refuse, self()},
     ?assertMatch({error, _}, leveilleur_alert_email:send(config(Port), event())).
 
-starttls(#{dir := Dir}) ->
+starttls(#{dir := Dir}, Tls) ->
     #{server_config := ServerConfig, client_config := ClientConfig} = cert_chain(),
     Cert = proplists:get_value(cert, ServerConfig),
     Key = proplists:get_value(key, ServerConfig),
@@ -72,7 +79,7 @@ starttls(#{dir := Dir}) ->
     Server = spawn(fun() -> starttls_server(Listen, Owner, Cert, Key) end),
     ok = gen_tcp:controlling_process(Listen, Server),
     Config = (config(Port))#{
-        tls => always,
+        tls => Tls,
         tls_hostname => <<"smtp.test">>,
         tls_ca_file => CaFile
     },
@@ -123,7 +130,7 @@ implicit_tls(#{dir := Dir}) ->
     Owner = self(),
     Server = spawn(fun() -> implicit_tls_server(Owner, Cert, Key) end),
     Config = (config(0))#{
-        tls => never,
+        tls => if_available,
         ssl => true,
         tls_hostname => <<"smtp.test">>,
         tls_ca_file => CaFile
@@ -194,10 +201,12 @@ implicit_tls_options() ->
     with_temp_ca(fun(CaFile) ->
         Config = (base_config())#{
             ssl => true,
+            tls => if_available,
             tls_ca_file => CaFile,
             tls_hostname => <<"smtp.test">>
         },
         Options = leveilleur_alert_email:smtp_options(Config),
+        ?assertEqual(never, proplists:get_value(tls, Options)),
         ?assertEqual(undefined, proplists:get_value(tls_options, Options)),
         SockOpts = proplists:get_value(sockopts, Options),
         ?assertEqual(verify_peer, proplists:get_value(verify, SockOpts)),
