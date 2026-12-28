@@ -2,7 +2,7 @@
 
 -include("leveilleur.hrl").
 
--export([project/2, monitor/2, channel/2, rule/2, rule/3, scopes/1, slug/1, url/2, public_url/1]).
+-export([project/2, monitor/2, channel/2, rule/2, rule/3, scopes/1, slug/1, url/2, public_url/1, ca_file/1]).
 
 project(Input, undefined) ->
     Slug = slug(required(<<"slug">>, maps:get(<<"slug">>, Input, undefined))),
@@ -178,7 +178,11 @@ monitor_config(leveilleur_node, Input, Previous) when is_map(Input) ->
 monitor_config(_, _, _) -> invalid(<<"config">>, <<"must be an object">>).
 
 channel_config(email, Input, Previous) ->
-    #{
+    maps:filter(fun
+        (tls_hostname, <<>>) -> false;
+        (tls_ca_file, <<>>) -> false;
+        (_, _) -> true
+    end, #{
         relay => required(<<"relay">>, value(relay, Input, undefined)),
         port => bounded(value(port, Input, 587), 1, 65535, <<"port">>),
         from => required(<<"from">>, value(from, Input, undefined)),
@@ -186,8 +190,12 @@ channel_config(email, Input, Previous) ->
         username => optional_binary(value(username, Input, <<>>)),
         password => secret(value(password, Input, undefined), password, Previous),
         tls => tls_mode(value(tls, Input, if_available)),
-        ssl => boolean(value(ssl, Input, false))
-    };
+        ssl => boolean(value(ssl, Input, false)),
+        tls_hostname => optional_binary(
+            value(tls_hostname, Input, maps:get(tls_hostname, Previous, <<>>))
+        ),
+        tls_ca_file => ca_file(value(tls_ca_file, Input, maps:get(tls_ca_file, Previous, <<>>)))
+    });
 channel_config(ntfy, Input, Previous) ->
     #{
         url => url(value(url, Input, undefined), <<"url">>),
@@ -202,6 +210,21 @@ channel_config(webhook, Input, Previous) ->
     }.
 
 resolve_to(Value) -> optional_ip(Value, <<"resolve_to">>).
+
+ca_file(Value) ->
+    Path = optional_binary(Value),
+    case Path of
+        <<>> ->
+            <<>>;
+        _ ->
+            case file:open(binary_to_list(Path), [read]) of
+                {ok, Device} ->
+                    ok = file:close(Device),
+                    Path;
+                {error, _} ->
+                    invalid(<<"tls_ca_file">>, <<"file is not readable">>)
+            end
+    end.
 
 optional_ip(undefined, _Field) -> undefined;
 optional_ip(<<>>, _Field) -> undefined;
