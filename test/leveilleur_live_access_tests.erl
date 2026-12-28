@@ -15,6 +15,8 @@ live_access_test_() ->
             {"anonymous HTTP with an encoded segment redirects", fun() ->
                 anonymous_encoded_segment(State)
             end},
+            {"other spellings of a page redirect to its path", fun() -> one_url(State) end},
+            {"a refused WebSocket upgrade closes with 4502", fun() -> refused_upgrade(State) end},
             {"anonymous WebSocket navigate to admin is refused", fun() ->
                 anonymous_navigate(State)
             end},
@@ -55,6 +57,27 @@ anonymous_encoded_segment(#{port := Port}) ->
     {Status, _Headers, Body} = http_get(Port, <<"/%61dmin/settings">>, undefined),
     ?assertNotEqual(200, Status),
     ?assertEqual(nomatch, binary:match(Body, ?ADMIN_MARKER)).
+
+one_url(#{port := Port}) ->
+    lists:foreach(
+        fun(Path) ->
+            {Status, Headers, _} = http_get(Port, <<Path/binary, "?tab=1">>, undefined),
+            ?assertEqual({Path, 308}, {Path, Status}),
+            ?assertEqual(<<"/admin/settings?tab=1">>, maps:get(<<"location">>, Headers))
+        end,
+        [<<"//admin/settings">>, <<"/admin//settings">>, <<"/admin/settings/">>]
+    ).
+
+refused_upgrade(#{port := Port, reader := Reader}) ->
+    Params = [{<<"_az_path">>, <<"/admin/settings">>}, {<<"_az_refusal">>, <<"1">>}],
+    lists:foreach(
+        fun({Endpoint, Cookie}) ->
+            Socket = ws_connect(Port, Cookie, Endpoint, Params),
+            ?assertMatch(<<16#88, _, 4502:16, _/binary>>, drain(Socket, 500)),
+            ok = gen_tcp:close(Socket)
+        end,
+        [{E, C} || E <- [<<"/ws">>, <<"//ws">>, <<"/ws/">>], C <- [undefined, Reader]]
+    ).
 
 anonymous_navigate(#{port := Port}) ->
     Frames = navigate(Port, undefined, <<"/status/missing">>, <<"/admin/settings">>),
@@ -237,11 +260,16 @@ recv_all(Socket, Acc) ->
     end.
 
 ws_connect(Port, Cookie, AzPath) ->
+    ws_connect(Port, Cookie, <<"/ws">>, [{<<"_az_path">>, AzPath}]).
+
+ws_connect(Port, Cookie, Endpoint, Params) ->
     {ok, Socket} = gen_tcp:connect({127, 0, 0, 1}, Port, [binary, {active, false}]),
     Key = base64:encode(crypto:strong_rand_bytes(16)),
-    Qs = uri_string:compose_query([{<<"_az_path">>, AzPath}]),
+    Qs = uri_string:compose_query(Params),
     ok = gen_tcp:send(Socket, [
-        <<"GET /ws?">>,
+        <<"GET ">>,
+        Endpoint,
+        <<"?">>,
         Qs,
         <<" HTTP/1.1\r\nHost: ">>,
         host(Port),
@@ -254,15 +282,16 @@ ws_connect(Port, Cookie, AzPath) ->
         cookie_header(Cookie),
         <<"\r\n">>
     ]),
-    {ok, Head} = recv_head(Socket, <<>>),
+    {ok, Head, Rest} = recv_head(Socket, <<>>),
     ?assertMatch(<<"HTTP/1.1 101", _/binary>>, Head),
+    ok = gen_tcp:unrecv(Socket, Rest),
     Socket.
 
 recv_head(Socket, Acc) ->
     case binary:match(Acc, <<"\r\n\r\n">>) of
         {Pos, 4} ->
-            <<Head:Pos/binary, _/binary>> = Acc,
-            {ok, Head};
+            <<Head:Pos/binary, _:4/binary, Rest/binary>> = Acc,
+            {ok, Head, Rest};
         nomatch ->
             {ok, Data} = gen_tcp:recv(Socket, 0, 5000),
             recv_head(Socket, <<Acc/binary, Data/binary>>)

@@ -29,7 +29,7 @@ start_listener() ->
     ]}]),
     ProtocolOptions = #{
         stream_handlers => [leveilleur_access_log_stream, cowboy_stream_h],
-        middlewares => [leveilleur_access_middleware, arizona_cowboy_middleware, cowboy_router, cowboy_handler],
+        middlewares => [arizona_cowboy_middleware, cowboy_router, cowboy_handler],
         env => #{dispatch => Dispatch},
         enable_connect_protocol => true
     },
