@@ -63,6 +63,7 @@ delete_monitor(Id) ->
             Results = mnesia:dirty_select(check_result, [{
                 {check_result, {Id, '$1'}, '_', '_', '_', '_'}, [], ['$_']
             }]),
+            Days = leveilleur_daily_stats:rows(Id, 0),
             ok = leveilleur_store:transaction(fun() ->
                 lists:foreach(fun(Rule) ->
                     ok = mnesia:delete(alert_state, Rule#alert_rule.id, write),
@@ -71,6 +72,9 @@ delete_monitor(Id) ->
                 lists:foreach(fun(Result) ->
                     ok = mnesia:delete(check_result, Result#check_result.key, write)
                 end, Results),
+                lists:foreach(fun(Row) ->
+                    ok = mnesia:delete(daily_stats, Row#daily_stats.key, write)
+                end, Days),
                 ok = mnesia:delete(monitor_status, Id, write),
                 ok = mnesia:delete(monitor, Id, write)
             end),
@@ -117,13 +121,13 @@ monitor_details(Id) ->
         {ok, Monitor} ->
             {ok, History} = history(Id, 30, 0),
             Since = erlang:system_time(millisecond) - 86400000,
-            DayHistory = [leveilleur_dto:result(R) || R <- leveilleur_history_archive:range(Id, Since, 1000000)],
+            DayHistory = [leveilleur_dto:result(R) || R <- leveilleur_history:range(Id, Since)],
             {ok, #{
                 monitor => Monitor,
                 history => lists:reverse(History),
                 rules => leveilleur_alerts:list_alert_rules(Id),
                 uptime_24h => availability(DayHistory),
-                latency_24h => latency_stats(DayHistory),
+                latency_24h => leveilleur_history_stats:latency_stats([maps:get(<<"latency_ms">>, Result) || Result <- DayHistory]),
                 checks_24h => length(DayHistory)
             }};
         {error, not_found} -> {error, not_found}
@@ -143,17 +147,6 @@ availability([]) -> null;
 availability(History) ->
     Available = length([ok || Result <- History, maps:get(<<"status">>, Result) =/= <<"down">>]),
     round(Available * 1000 / length(History)) / 10.
-
-latency_stats([]) -> #{};
-latency_stats(History) ->
-    Latencies = lists:sort([maps:get(<<"latency_ms">>, Result) || Result <- History]),
-    Count = length(Latencies),
-    #{
-        min_ms => lists:min(Latencies),
-        max_ms => lists:max(Latencies),
-        avg_ms => round(lists:sum(Latencies) / Count),
-        p95_ms => lists:nth(max(1, ceil(Count * 0.95)), Latencies)
-    }.
 
 rules_for_monitor(Input, Monitor) ->
     Inputs = leveilleur_util:get(alert_rules, Input, []),

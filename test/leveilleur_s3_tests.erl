@@ -74,11 +74,6 @@ application_round_trip(State) ->
     {ok, _} = leveilleur_service:create_project(#{
         <<"slug">> => <<"before">>, <<"name">> => <<"Before backup">>
     }),
-    HistoryFile = filename:join([
-        maps:get(data_dir, State), "history", "date=2026-12-01", "checks.parquet"
-    ]),
-    ok = filelib:ensure_dir(HistoryFile),
-    ok = file:write_file(HistoryFile, <<"old parquet">>),
     wait_idle(300),
     {ok, accepted} = leveilleur_backup_worker:run_now(),
     Backup = wait_result(last_backup, 300),
@@ -88,13 +83,11 @@ application_round_trip(State) ->
     {ok, _} = leveilleur_service:create_project(#{
         <<"slug">> => <<"after">>, <<"name">> => <<"After backup">>
     }),
-    ok = file:write_file(HistoryFile, <<"new parquet">>),
     {ok, accepted} = leveilleur_backup_worker:restore(Key),
     Restore = wait_result(last_restore, 600),
     ?assertEqual(ok, maps:get(status, Restore)),
     ?assertMatch({ok, _}, leveilleur_store:read(project, <<"before">>)),
     ?assertEqual({error, not_found}, leveilleur_store:read(project, <<"after">>)),
-    ?assertEqual({ok, <<"old parquet">>}, file:read_file(HistoryFile)),
     ?assertEqual(
         maps:get(endpoint, Config), maps:get(endpoint, leveilleur_backup_config:current())
     ),

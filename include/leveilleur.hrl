@@ -12,6 +12,20 @@
     enabled = true
 }).
 -record(check_result, {key, status, latency_ms, reason, metrics = #{}}).
+%% The key is {MonitorId, Day}, with Day counted from the Unix epoch in UTC.
+%% first_ms and min_ms start as atoms, which sort after every number.
+-record(daily_stats, {
+    key,
+    first_ms = undefined,
+    checks = 0,
+    down = 0,
+    warn = 0,
+    sum_ms = 0,
+    min_ms = undefined,
+    max_ms = 0,
+    histogram = #{},
+    downtime = []
+}).
 -record(monitor_status, {
     monitor_id, status = pending, latency_ms, reason, metrics = #{}, checked_at
 }).

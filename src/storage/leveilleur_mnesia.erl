@@ -8,6 +8,7 @@
     {project, set, record_info(fields, project)},
     {monitor, set, record_info(fields, monitor)},
     {check_result, ordered_set, record_info(fields, check_result)},
+    {daily_stats, ordered_set, record_info(fields, daily_stats)},
     {monitor_status, set, record_info(fields, monitor_status)},
     {alert_channel, set, record_info(fields, alert_channel)},
     {alert_rule, set, record_info(fields, alert_rule)},
@@ -46,6 +47,7 @@ init([]) ->
     ok = mnesia:wait_for_tables([Table || {Table, _, _} <- ?TABLES], 20000),
     ok = upgrade_tables(),
     ok = create_indexes(),
+    ok = leveilleur_daily_stats:backfill(),
     ok = defaults(),
     ok = maybe_bootstrap(),
     {ok, #{}}.
@@ -155,7 +157,8 @@ create_indexes() ->
 
 defaults() ->
     ok = put_default(retention_hours, 24),
-    ok = put_default(history_retention_days, 0),
+    ok = put_default(history_retention_days, 365),
+    ok = upgrade_retention(),
     ok = put_default(wallboard_public, false),
     ok = put_default(public_url, default_public_url()),
     ok = put_default(sentry, default_sentry()),
@@ -178,6 +181,15 @@ default_sentry() ->
         release => leveilleur_util:binary(os:getenv("SENTRY_RELEASE", "")),
         enabled => true
     }.
+
+%% Older releases allowed less than 24 hours of results, and 0 days to keep the
+%% Parquet history forever.
+upgrade_retention() ->
+    ok = put_setting(retention_hours, max(24, setting(retention_hours, 24))),
+    case setting(history_retention_days, 365) of
+        0 -> put_setting(history_retention_days, 365);
+        _ -> ok
+    end.
 
 %% Older releases stored their own version as the Sentry release, so it went
 %% stale after an upgrade. An empty release now follows the running version.

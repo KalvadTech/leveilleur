@@ -80,7 +80,7 @@ uptime_value(Items) ->
     end.
 
 monitor_history(Id, Since) ->
-    [leveilleur_dto:result(Result) || Result <- leveilleur_history_archive:range(Id, Since, 1000000)].
+    [leveilleur_dto:result(Result) || Result <- leveilleur_history:range(Id, Since)].
 
 status_color(<<"down">>) -> color(down);
 status_color(<<"warn">>) -> color(warn);

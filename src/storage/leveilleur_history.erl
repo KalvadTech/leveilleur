@@ -2,26 +2,10 @@
 
 -include("leveilleur.hrl").
 
--define(TABLES, [
-    {settings, set, record_info(fields, settings)},
-    {project, set, record_info(fields, project)},
-    {monitor, set, record_info(fields, monitor)},
-    {check_result, ordered_set, record_info(fields, check_result)},
-    {monitor_status, set, record_info(fields, monitor_status)},
-    {alert_channel, set, record_info(fields, alert_channel)},
-    {alert_rule, set, record_info(fields, alert_rule)},
-    {alert_state, set, record_info(fields, alert_state)},
-    {api_key, set, record_info(fields, api_key)},
-    {user, set, record_info(fields, user)},
-    {local_user, set, record_info(fields, local_user)},
-    {login_attempt, set, record_info(fields, login_attempt)},
-    {session, set, record_info(fields, session)},
-    {oidc_request, set, record_info(fields, oidc_request)}
-]).
-
 -export([
     save_result/5,
     history/3,
+    range/2,
     latest_statuses/0
 ]).
 
@@ -44,20 +28,36 @@ save_result(Monitor, Status, LatencyMs, Reason, Metrics) ->
     },
     ok = leveilleur_mnesia:transaction(fun() ->
         ok = mnesia:write(Result),
+        ok = leveilleur_daily_stats:record(Result),
         ok = mnesia:write(Current)
     end),
     arizona_pubsub:broadcast(leveilleur_checks, {check_result, Monitor, Result}),
     gen_server:cast(leveilleur_alerter, {check_result, Monitor, Result}),
     {ok, Result}.
 
+%% The last results, newest first. Walks back by key, so it reads only the rows
+%% it returns.
 history(MonitorId, Limit, SinceMs) ->
-    Rows = mnesia:dirty_select(check_result, [{
+    previous({MonitorId, infinity}, MonitorId, Limit, SinceMs).
+
+previous(_Key, _MonitorId, 0, _SinceMs) -> [];
+previous(Key, MonitorId, Limit, SinceMs) ->
+    case mnesia:dirty_prev(check_result, Key) of
+        {MonitorId, Timestamp} = Previous when Timestamp >= SinceMs ->
+            case mnesia:dirty_read(check_result, Previous) of
+                [Result] -> [Result | previous(Previous, MonitorId, Limit - 1, SinceMs)];
+                [] -> previous(Previous, MonitorId, Limit, SinceMs)
+            end;
+        _ -> []
+    end.
+
+%% All results since a time, oldest first.
+range(MonitorId, SinceMs) ->
+    mnesia:dirty_select(check_result, [{
         {check_result, {MonitorId, '$1'}, '_', '_', '_', '_'},
         [{'>=', '$1', SinceMs}],
         ['$_']
-    }]),
-    Sorted = lists:sort(fun(A, B) -> A#check_result.key =< B#check_result.key end, Rows),
-    lists:sublist(lists:reverse(Sorted), Limit).
+    }]).
 
 latest_statuses() ->
     maps:from_list([

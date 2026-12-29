@@ -105,6 +105,7 @@ setup() ->
         {project, set, record_info(fields, project)},
         {monitor, set, record_info(fields, monitor)},
         {check_result, ordered_set, record_info(fields, check_result)},
+        {daily_stats, ordered_set, record_info(fields, daily_stats)},
         {monitor_status, set, record_info(fields, monitor_status)},
         {alert_channel, set, record_info(fields, alert_channel)},
         {alert_rule, set, record_info(fields, alert_rule)},

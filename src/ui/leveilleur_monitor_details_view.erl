@@ -108,7 +108,9 @@ details_content(Bindings) ->
                 sla_card(<<"Availability">>, uptime_value(maps:get(uptime, Sla))),
                 sla_card(<<"Checks">>, integer_to_binary(maps:get(checks, Sla))),
                 sla_card(<<"Avg latency">>, latency_value(avg_ms, Latency)),
-                sla_card(<<"p95 latency">>, latency_value(p95_ms, Latency))
+                sla_card(<<"p50 latency">>, latency_value(p50_ms, Latency)),
+                sla_card(<<"p95 latency">>, latency_value(p95_ms, Latency)),
+                sla_card(<<"p99 latency">>, latency_value(p99_ms, Latency))
             ]}
         ]},
         {section, [{class, <<"status-controls">>}], [
