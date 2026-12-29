@@ -12,7 +12,7 @@ Le Veilleur is a self-hosted uptime monitor written in pure Erlang/OTP. It runs 
 - Seven and 30-day history with daily availability, latency, and downtime periods.
 - Local username/password authentication, optional OIDC with PKCE, and role management.
 - REST API and MCP on the same Cowboy listener.
-- Mnesia for configuration and 24h of results, Parquet for older results.
+- Mnesia for configuration, 24h of single checks, and a year of daily summaries.
 - Email, ntfy, and webhook alerts with thresholds, recovery, and repeat rules. Failed deliveries are retried after 30 seconds, 2 minutes, and 10 minutes.
 - Alert, recovery, and test previews with rendered email HTML, ntfy Markdown, and webhook JSON.
 - Project health and uptime SVG badges.
@@ -118,7 +118,7 @@ docker pull ghcr.io/kalvadtech/leveilleur:v0.1.0
 
 ## Backup and restore
 
-Create an online-consistent backup of Mnesia and all Parquet history:
+Create an online-consistent backup of Mnesia:
 
 ```bash
 docker exec leveilleur \
@@ -135,9 +135,9 @@ docker exec leveilleur \
   /data/backups/leveilleur-backup-TIMESTAMP-ID.tar.gz
 ```
 
-Restore stops the application briefly, replaces Mnesia and history, and starts the application again. The command prints a `/data/pre-restore-TIMESTAMP-ID` path. This directory contains the previous data for rollback. Keep it until the restored service is verified. Invalid archives are rejected before the application stops.
+Restore stops the application briefly, replaces Mnesia, and starts the application again. The command prints a `/data/pre-restore-TIMESTAMP-ID` path. This directory contains the previous data for rollback. Keep it until the restored service is verified. Invalid archives are rejected before the application stops.
 
-To roll back a restore, run `backup create`, then restore the archive that was created before the change. The `pre-restore` directory is also a direct copy of the prior Mnesia and history data. Restore archives only on a compatible Le Veilleur version, and test the restore before an upgrade.
+To roll back a restore, run `backup create`, then restore the archive that was created before the change. The `pre-restore` directory is also a direct copy of the prior Mnesia data. Archives from older versions still restore, but their Parquet history is ignored. Restore archives only on a compatible Le Veilleur version, and test the restore before an upgrade.
 
 ### S3 backups from the WebUI
 
@@ -153,9 +153,9 @@ Scheduled backups use a standard five-field cron expression in UTC:
 0 3 * * 0       Sundays at 03:00
 ```
 
-The page shows the next run, last result, and remote archives. **Back Up Now** creates the same Mnesia and Parquet archive as the CLI, uploads it in chunks, and verifies its size and SHA-256 checksum. Remote retention runs after a successful upload and removes expired archives under the configured prefix only.
+The page shows the next run, last result, and remote archives. **Back Up Now** creates the same archive as the CLI, uploads it in chunks, and verifies its size and SHA-256 checksum. Remote retention runs after a successful upload and removes expired archives under the configured prefix only.
 
-To restore, select **Restore** beside an archive and confirm its object key. The application downloads and verifies the archive before stopping. The browser disconnects while Mnesia, Parquet history, and the HTTP listener restart, then reconnects to show the result. The current S3 connection, cron, and retention settings are preserved. The pre-restore directory is shown after a successful restore.
+To restore, select **Restore** beside an archive and confirm its object key. The application downloads and verifies the archive before stopping. The browser disconnects while Mnesia and the HTTP listener restart, then reconnects to show the result. The current S3 connection, cron, and retention settings are preserved. The pre-restore directory is shown after a successful restore.
 
 Use a private bucket with encryption and versioning. Backups contain application data and stored credentials.
 
@@ -294,7 +294,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
   http://localhost:8080/api/v1/monitors/MONITOR_ID/check
 ```
 
-Get long-term history with `GET /api/v1/monitors/MONITOR_ID/history?days=7`. Use `1`, `7`, or `30` days. The response includes checks, uptime, latency stats, daily availability, and downtime periods. Without `days`, the endpoint keeps its recent-result behavior. MCP `get_monitor_history` accepts the same optional `days` parameter.
+Get long-term history with `GET /api/v1/monitors/MONITOR_ID/history?days=7`. Use `1`, `7`, or `30` days. The response includes checks, uptime, latency stats, daily availability, and downtime periods. Latency has `min_ms`, `max_ms`, `avg_ms`, `p50_ms`, `p95_ms`, and `p99_ms`. For more than one day, the percentiles are within about 5% of the exact value. Without `days`, the endpoint keeps its recent-result behavior. MCP `get_monitor_history` accepts the same optional `days` parameter.
 
 MCP requires a write-scoped credential. Read-only keys can use REST read endpoints. MCP cannot access OIDC settings, bootstrap tokens, API keys, SMTP defaults, retention settings, or Sentry settings.
 
@@ -325,15 +325,11 @@ Public projects serve health and 24h uptime badges without authentication. Priva
 
 Mnesia uses `$DATA_DIR/mnesia` and stores `disc_copies` on the local disk. The release uses a stable node name so Mnesia works after container recreation.
 
-Recent results stay in Mnesia for 24 hours by default. A background process writes older rows to date-partitioned Parquet files under:
+Single checks are kept for 24 hours by default. Change this with **Check retention (hours)** in **Admin > Settings > General**, or the `retention_hours` setting. The minimum is 24. Mnesia keeps its tables in memory: a monitor with a 30 second interval uses about 0.8 MB per day of checks.
 
-```text
-$DATA_DIR/history/date=YYYY-MM-DD/
-```
+Each check also updates one summary row per monitor and UTC day. It holds the check counts, latency stats, a latency histogram, and up to 100 downtime periods. The 7 and 30-day views read these rows. **History retention (days)**, or the `history_retention_days` setting, deletes older rows. The default is 365 and the minimum is 1.
 
-Files are synced and renamed before Mnesia rows are deleted. History views and summary APIs read both Mnesia and Parquet, and only open the date folders inside the requested range. Duplicate results are removed by monitor ID and timestamp.
-
-Once no more rows can reach a day, its Parquet files are merged into one file. **History retention (days)** in **Admin > Settings > General**, or the `history_retention_days` setting, deletes older date folders. The default `0` keeps them forever.
+Older versions wrote history to Parquet files under `$DATA_DIR/history`. These files are no longer read, and you can delete them. The first start after the upgrade builds the summary rows from the checks still in Mnesia, so the 7 and 30-day views fill up again over time. A `history_retention_days` of `0` becomes `365`.
 
 ## UI error reporting
 

@@ -18,9 +18,7 @@ create(Destination) ->
         ok = filelib:ensure_dir(ManifestFile),
         ok = mnesia:backup(BackupFile),
         ok = file:write_file(ManifestFile, manifest()),
-        ok = leveilleur_history_archive:lock(fun() ->
-            write_archive(Archive, ManifestFile, BackupFile, history_entries())
-        end),
+        ok = write_archive(Archive, ManifestFile, BackupFile),
         ok = sync_archive(Archive),
         ok = cleanup_work(Work),
         {ok, Archive}
@@ -67,14 +65,11 @@ restore(ArchiveInput, Options) ->
             Result
     end.
 
-write_archive(Archive, ManifestFile, BackupFile, HistoryEntries) ->
+write_archive(Archive, ManifestFile, BackupFile) ->
     {ok, Tar} = erl_tar:open(Archive, [write, compressed]),
     try
         ok = erl_tar:add(Tar, ManifestFile, "manifest.json", []),
-        ok = erl_tar:add(Tar, BackupFile, "mnesia.backup", []),
-        lists:foreach(fun({Path, Name}) ->
-            ok = erl_tar:add(Tar, Path, Name, [])
-        end, HistoryEntries)
+        ok = erl_tar:add(Tar, BackupFile, "mnesia.backup", [])
     after
         ok = erl_tar:close(Tar)
     end.
@@ -91,17 +86,6 @@ manifest() ->
         <<"application_version">> => Version,
         <<"created_at">> => leveilleur_util:iso8601(erlang:system_time(millisecond))
     }).
-
-history_entries() ->
-    Root = filename:join(leveilleur_util:data_dir(), "history"),
-    case filelib:is_dir(Root) of
-        false -> [];
-        true ->
-            filelib:fold_files(Root, ".*\\.parquet$", true, fun(Path, Acc) ->
-                Relative = lists:nthtail(length(Root) + 1, Path),
-                [{Path, filename:join("history", Relative)} | Acc]
-            end, [])
-    end.
 
 prepare_archive(Archive, Work) ->
     case filelib:is_file(Archive) of
@@ -128,6 +112,7 @@ valid_entries(Names) ->
         lists:member("manifest.json", Names) andalso
         lists:member("mnesia.backup", Names).
 
+%% Older backups also hold Parquet history, which is not restored.
 valid_entry("manifest.json") -> true;
 valid_entry("mnesia.backup") -> true;
 valid_entry(Name) ->
@@ -151,10 +136,8 @@ validate_manifest(Path) ->
 
 restore_data(DataDir, Work, Safety) ->
     MnesiaDir = filename:join(DataDir, "mnesia"),
-    HistoryDir = filename:join(DataDir, "history"),
     ok = filelib:ensure_path(Safety),
     ok = move_existing(MnesiaDir, filename:join(Safety, "mnesia")),
-    ok = move_existing(HistoryDir, filename:join(Safety, "history")),
     ok = filelib:ensure_path(MnesiaDir),
     ok = application:set_env(mnesia, dir, MnesiaDir),
     ok = mnesia:create_schema([node()]),
@@ -164,23 +147,12 @@ restore_data(DataDir, Work, Safety) ->
         {aborted, Reason} -> erlang:error({mnesia_restore, Reason})
     after
         _ = application:stop(mnesia)
-    end,
-    restore_history(Work, HistoryDir).
-
-restore_history(Work, HistoryDir) ->
-    RestoredHistory = filename:join(Work, "history"),
-    case filelib:is_dir(RestoredHistory) of
-        true -> file:rename(RestoredHistory, HistoryDir);
-        false -> filelib:ensure_path(HistoryDir)
     end.
 
 rollback_data(DataDir, Safety) ->
     MnesiaDir = filename:join(DataDir, "mnesia"),
-    HistoryDir = filename:join(DataDir, "history"),
     _ = file:del_dir_r(MnesiaDir),
-    _ = file:del_dir_r(HistoryDir),
-    ok = move_existing(filename:join(Safety, "mnesia"), MnesiaDir),
-    ok = move_existing(filename:join(Safety, "history"), HistoryDir).
+    ok = move_existing(filename:join(Safety, "mnesia"), MnesiaDir).
 
 move_existing(Source, Destination) ->
     case filelib:is_dir(Source) of

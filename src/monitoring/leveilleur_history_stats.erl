@@ -2,105 +2,75 @@
 
 -include("leveilleur.hrl").
 
--export([summary/2]).
+-export([summary/2, latency_stats/1]).
+
+-define(DAY_MS, 86400000).
+-define(UNIX_EPOCH_DAYS, 719528).
 
 summary(MonitorId, Days) when is_integer(Days), Days >= 1, Days =< 30 ->
     Now = erlang:system_time(millisecond),
-    Since = range_start(Now, Days),
-    Results = leveilleur_history_archive:range(MonitorId, Since, 1000000),
-    Ascending = lists:sort(fun(A, B) -> A#check_result.key =< B#check_result.key end, Results),
-    Latencies = lists:sort([Result#check_result.latency_ms || Result <- Results]),
+    Today = leveilleur_daily_stats:day(Now),
+    FirstDay = Today - Days + 1,
+    Rows = leveilleur_daily_stats:rows(MonitorId, FirstDay),
+    Checks = lists:sum([Row#daily_stats.checks || Row <- Rows]),
+    Down = lists:sum([Row#daily_stats.down || Row <- Rows]),
     #{
         days => Days,
-        checks => length(Results),
-        uptime => availability(Results),
-        latency => latency_stats(Latencies),
-        series => daily_series(Ascending, Now, Days),
-        downtime => downtime_periods(Ascending, Now)
+        checks => Checks,
+        uptime => availability(Checks, Down),
+        latency => latency(MonitorId, FirstDay, Days, Rows),
+        series => daily_series(Rows, FirstDay, Today),
+        downtime => [period(MonitorId, Period) || Period <- leveilleur_daily_stats:downtime(Rows, Now)]
     }.
-
-range_start(Now, Days) ->
-    {Date, _} = calendar:system_time_to_universal_time(Now, millisecond),
-    Today = calendar:datetime_to_gregorian_seconds({Date, {0, 0, 0}}) - 62167219200,
-    (Today - (Days - 1) * 86400) * 1000.
-
-availability([]) -> null;
-availability(Results) ->
-    Available = length([ok || #check_result{status = Status} <- Results, Status =/= down]),
-    round(Available * 1000 / length(Results)) / 10.
 
 latency_stats([]) -> #{};
 latency_stats(Latencies) ->
-    Count = length(Latencies),
+    Sorted = lists:sort(Latencies),
+    Count = length(Sorted),
+    Percentile = fun(Ratio) -> lists:nth(max(1, ceil(Count * Ratio)), Sorted) end,
     #{
-        min_ms => lists:min(Latencies),
-        max_ms => lists:max(Latencies),
-        avg_ms => round(lists:sum(Latencies) / Count),
-        p95_ms => lists:nth(max(1, ceil(Count * 0.95)), Latencies)
+        min_ms => hd(Sorted),
+        max_ms => lists:last(Sorted),
+        avg_ms => round(lists:sum(Sorted) / Count),
+        p50_ms => Percentile(0.50),
+        p95_ms => Percentile(0.95),
+        p99_ms => Percentile(0.99)
     }.
 
-daily_series(Results, Now, Days) ->
-    [day_stats(Results, Now - Offset * 86400000) || Offset <- lists:seq(Days - 1, 0, -1)].
+%% The results of today are always stored, so one day gets exact percentiles.
+latency(MonitorId, FirstDay, 1, _Rows) ->
+    Results = leveilleur_history:range(MonitorId, FirstDay * ?DAY_MS),
+    latency_stats([Result#check_result.latency_ms || Result <- Results]);
+latency(_MonitorId, _FirstDay, _Days, Rows) ->
+    leveilleur_daily_stats:latency(Rows).
 
-day_stats(Results, Timestamp) ->
-    {{Year, Month, Day}, _} = calendar:system_time_to_universal_time(Timestamp, millisecond),
-    Date = {Year, Month, Day},
-    DayResults = [Result || #check_result{key = {_, ResultTime}} = Result <- Results, result_date(ResultTime) =:= Date],
-    Latencies = [Result#check_result.latency_ms || Result <- DayResults],
+availability(0, _Down) -> null;
+availability(Checks, Down) -> round((Checks - Down) * 1000 / Checks) / 10.
+
+daily_series(Rows, FirstDay, Today) ->
+    ByDay = maps:from_list([{Day, Row} || #daily_stats{key = {_, Day}} = Row <- Rows]),
+    [day_stats(Day, maps:get(Day, ByDay, #daily_stats{})) || Day <- lists:seq(FirstDay, Today)].
+
+day_stats(Day, #daily_stats{checks = Checks, down = Down} = Row) ->
+    {Year, Month, Date} = calendar:gregorian_days_to_date(Day + ?UNIX_EPOCH_DAYS),
     #{
-        date => iolist_to_binary(io_lib:format("~4..0B-~2..0B-~2..0B", [Year, Month, Day])),
-        checks => length(DayResults),
-        uptime => availability(DayResults),
-        avg_ms => case Latencies of [] -> null; _ -> round(lists:sum(Latencies) / length(Latencies)) end,
-        status => day_status(DayResults)
+        date => iolist_to_binary(io_lib:format("~4..0B-~2..0B-~2..0B", [Year, Month, Date])),
+        checks => Checks,
+        uptime => availability(Checks, Down),
+        avg_ms => case Checks of 0 -> null; _ -> round(Row#daily_stats.sum_ms / Checks) end,
+        status => day_status(Row)
     }.
 
-result_date(Timestamp) ->
-    {Date, _} = calendar:system_time_to_universal_time(Timestamp, millisecond),
-    Date.
+day_status(#daily_stats{checks = 0}) -> pending;
+day_status(#daily_stats{down = Down}) when Down > 0 -> down;
+day_status(#daily_stats{warn = Warn}) when Warn > 0 -> warn;
+day_status(_Row) -> up.
 
-day_status([]) -> pending;
-day_status(Results) ->
-    Statuses = [Result#check_result.status || Result <- Results],
-    case lists:member(down, Statuses) of
-        true -> down;
-        false -> case lists:member(warn, Statuses) of
-            true -> warn;
-            false -> up
-        end
-    end.
-
-downtime_periods(Results, Now) ->
-    {Periods, Open} = lists:foldl(fun downtime_step/2, {[], undefined}, Results),
-    case Open of
-        undefined -> Periods;
-        _ -> Periods ++ [close_period(Open, Now)]
-    end.
-
-downtime_step(#check_result{status = down} = Result, {Acc, undefined}) ->
-    {MonitorId, Timestamp} = Result#check_result.key,
-    {Acc, {MonitorId, Timestamp, Result#check_result.reason}};
-downtime_step(#check_result{status = down}, {Acc, Open}) ->
-    {Acc, Open};
-downtime_step(_Result, {Acc, undefined}) ->
-    {Acc, undefined};
-downtime_step(#check_result{key = {_, Timestamp}}, {Acc, {MonitorId, Start, Reason}}) ->
-    Period = #{
-        monitor_id => MonitorId,
-        start => Start,
-        end_time => Timestamp,
-        duration_ms => Timestamp - Start,
-        reason => Reason
-    },
-    {Acc ++ [Period], undefined};
-downtime_step(_Result, Acc) ->
-    Acc.
-
-close_period({MonitorId, Start, Reason}, Now) ->
+period(MonitorId, {Start, End, Reason}) ->
     #{
         monitor_id => MonitorId,
         start => Start,
-        end_time => Now,
-        duration_ms => Now - Start,
+        end_time => End,
+        duration_ms => End - Start,
         reason => Reason
     }.

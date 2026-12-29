@@ -133,7 +133,7 @@ settings(Settings) ->
 
 uptime(MonitorId) ->
     Since = erlang:system_time(millisecond) - 86400000,
-    Results = leveilleur_history_archive:range(MonitorId, Since, 1000000),
+    Results = leveilleur_history:range(MonitorId, Since),
     case Results of
         [] -> null;
         _ ->

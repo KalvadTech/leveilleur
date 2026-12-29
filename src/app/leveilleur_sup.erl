@@ -13,7 +13,7 @@ init([]) ->
         child(leveilleur_probe_sup, supervisor),
         child(leveilleur_scheduler, worker),
         child(leveilleur_alerter, worker),
-        child(leveilleur_flusher, worker),
+        child(leveilleur_cleaner, worker),
         child(leveilleur_oidc_sup, supervisor),
         child(leveilleur_http, worker)
     ],

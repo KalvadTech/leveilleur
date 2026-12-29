@@ -6,7 +6,7 @@
         leveilleur_mnesia,
         leveilleur_scheduler,
         leveilleur_alerter,
-        leveilleur_flusher
+        leveilleur_cleaner
     ]},
     {mod, {leveilleur_app, []}},
     {applications, [
@@ -21,8 +21,7 @@
         arizona,
         arizona_cowboy,
         oidcc,
-        gen_smtp,
-        parquer
+        gen_smtp
     ]},
     {included_applications, [mnesia]},
     {env, []},

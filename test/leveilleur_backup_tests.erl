@@ -5,7 +5,8 @@
 -include("leveilleur.hrl").
 
 backup_test_() ->
-    {setup, fun setup/0, fun cleanup/1, {"Mnesia and Parquet round trip", fun round_trip/0}}.
+    {setup, fun setup/0, fun cleanup/1,
+        {"Mnesia round trip, with an older archive", fun round_trip/0}}.
 
 round_trip() ->
     DataDir = os:getenv("DATA_DIR"),
@@ -16,18 +17,13 @@ round_trip() ->
     {ok, Archive} = leveilleur_backup:create(),
     ?assert(filelib:is_file(Archive)),
     {ok, Names} = erl_tar:table(Archive, [compressed]),
-    ?assert(lists:member("manifest.json", Names)),
-    ?assert(lists:member("mnesia.backup", Names)),
-    ?assert(lists:member("history/date=2026-12-01/checks.parquet", Names)),
+    ?assertEqual(["manifest.json", "mnesia.backup"], lists:sort(Names)),
+    Older = older_archive(Archive, DataDir),
     ok = mnesia:dirty_write(#project{slug = <<"after">>, name = <<"After backup">>}),
     ok = file:write_file(HistoryFile, <<"new parquet">>),
     ok = leveilleur_store:put_setting(backup, #{endpoint => <<"current-instance">>}),
-    {ok, Safety} = leveilleur_backup:restore(Archive, #{preserve_settings => [backup]}),
+    {ok, Safety} = leveilleur_backup:restore(Older, #{preserve_settings => [backup]}),
     ?assert(filelib:is_dir(filename:join(Safety, "mnesia"))),
-    ?assertEqual(
-        <<"new parquet">>,
-        read_file(filename:join(Safety, "history/date=2026-12-01/checks.parquet"))
-    ),
     ok = mnesia:start(),
     ok = mnesia:wait_for_tables([project, settings], 5000),
     ?assertEqual([], mnesia:dirty_read(project, <<"after">>)),
@@ -35,12 +31,20 @@ round_trip() ->
         [#project{slug = <<"default">>, name = <<"Default">>}],
         mnesia:dirty_read(project, <<"default">>)
     ),
-    ?assertEqual(<<"old parquet">>, read_file(HistoryFile)),
+    ?assertEqual(<<"new parquet">>, read_file(HistoryFile)),
     ?assertEqual(#{endpoint => <<"current-instance">>}, leveilleur_store:setting(backup, #{})),
     Invalid = filename:join(DataDir, "invalid.tar.gz"),
     ok = file:write_file(Invalid, <<"not a backup">>),
     ?assertMatch({error, {invalid_backup, _}}, leveilleur_backup:restore(Invalid)),
     ?assertMatch([#project{slug = <<"default">>}], mnesia:dirty_read(project, <<"default">>)).
+
+%% Archives used to hold Parquet history beside the Mnesia backup.
+older_archive(Archive, DataDir) ->
+    {ok, Files} = erl_tar:extract(Archive, [compressed, memory]),
+    Older = filename:join(DataDir, "older.tar.gz"),
+    History = {"history/date=2026-12-01/checks.parquet", <<"old parquet">>},
+    ok = erl_tar:create(Older, [History | Files], [compressed]),
+    Older.
 
 read_file(Path) ->
     {ok, Body} = file:read_file(Path),

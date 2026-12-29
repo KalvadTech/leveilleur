@@ -141,13 +141,14 @@ settings(Bindings) ->
                 ]},
                 ?stateless(leveilleur_admin_components, checkbox_field, #{id => <<"setting-wallboard-public">>, name => <<"wallboard_public">>, label => <<"Public wallboard">>, checked => maps:get(wallboard_public, ?get(settings), false)}),
                 {'div', [{class, <<"field narrow">>}], [
-                    {label, [{for, <<"setting-retention">>}], [<<"Hot retention (hours)">>]},
-                    {input, [{id, <<"setting-retention">>}, {name, <<"retention_hours">>}, {type, <<"number">>}, {min, 1}, {max, 8760}, {value, maps:get(retention_hours, ?get(settings), 24)}]}
+                    {label, [{for, <<"setting-retention">>}], [<<"Check retention (hours)">>]},
+                    {input, [{id, <<"setting-retention">>}, {name, <<"retention_hours">>}, {type, <<"number">>}, {min, 24}, {max, 8760}, {value, maps:get(retention_hours, ?get(settings), 24)}]},
+                    {p, [{class, <<"muted">>}], [<<"Single checks older than this are deleted. More hours use more memory.">>]}
                 ]},
                 {'div', [{class, <<"field narrow">>}], [
                     {label, [{for, <<"setting-history-retention">>}], [<<"History retention (days)">>]},
-                    {input, [{id, <<"setting-history-retention">>}, {name, <<"history_retention_days">>}, {type, <<"number">>}, {min, 0}, {max, 36500}, {value, maps:get(history_retention_days, ?get(settings), 0)}]},
-                    {p, [{class, <<"muted">>}], [<<"Parquet history older than this is deleted. 0 keeps it forever.">>]}
+                    {input, [{id, <<"setting-history-retention">>}, {name, <<"history_retention_days">>}, {type, <<"number">>}, {min, 1}, {max, 36500}, {value, maps:get(history_retention_days, ?get(settings), 365)}]},
+                    {p, [{class, <<"muted">>}], [<<"Daily summaries older than this are deleted.">>]}
                 ]},
                 {button, [{type, <<"submit">>}, {class, <<"button primary">>}], [<<"Save General Settings">>]}
             ]}
