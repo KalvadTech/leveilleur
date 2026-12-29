@@ -9,6 +9,7 @@ wallboard_filters_test_() ->
     [
         {"search", fun wallboard_search/0},
         {"search keeps client input value", fun wallboard_search_value/0},
+        {"search input is debounced", fun wallboard_search_debounce/0},
         {"issues", fun wallboard_issues/0},
         {"project", fun wallboard_project/0}
     ].
@@ -56,6 +57,13 @@ wallboard_search_value() ->
     Template1 = leveilleur_wallboard_view:render(wallboard_render_state(<<"api">>)),
     {Ops, _Snapshot1} = arizona_diff:diff(Template1, Snapshot),
     ?assertEqual(false, has_value_attr_op(Ops, SearchAz)).
+
+wallboard_search_debounce() ->
+    {Html, _Snapshot} = arizona_render:render(
+        leveilleur_wallboard_view:render(wallboard_render_state(<<>>))
+    ),
+    {Tag, _Az} = monitor_search_input(iolist_to_binary(Html)),
+    ?assertNotEqual(nomatch, binary:match(Tag, <<"az-debounce=\"200\"">>)).
 
 topbar_template(Csrf) ->
     leveilleur_ui_components:topbar(#{
