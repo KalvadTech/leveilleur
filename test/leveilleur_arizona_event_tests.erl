@@ -1,12 +1,14 @@
 -module(leveilleur_arizona_event_tests).
 
 -include_lib("eunit/include/eunit.hrl").
+-include_lib("arizona/include/arizona_wire.hrl").
 
 -include("leveilleur.hrl").
 
 wallboard_filters_test_() ->
     [
         {"search", fun wallboard_search/0},
+        {"search keeps client input value", fun wallboard_search_value/0},
         {"issues", fun wallboard_issues/0},
         {"project", fun wallboard_project/0}
     ].
@@ -39,6 +41,54 @@ wallboard_search() ->
         <<"search">>, #{<<"value">> => <<"api">>}, wallboard_state()
     ),
     ?assertEqual([<<"api">>], stream_ids(State)).
+
+wallboard_search_value() ->
+    Template0 = leveilleur_wallboard_view:render(wallboard_render_state(<<>>)),
+    {Html, Snapshot} = arizona_render:render(Template0),
+    {SearchTag, SearchAz} = monitor_search_input(iolist_to_binary(Html)),
+    ?assertNotEqual(nomatch, binary:match(SearchTag, <<"az-local=">>)),
+    Template1 = leveilleur_wallboard_view:render(wallboard_render_state(<<"api">>)),
+    {Ops, _Snapshot1} = arizona_diff:diff(Template1, Snapshot),
+    ?assertEqual(false, has_value_attr_op(Ops, SearchAz)).
+
+monitor_search_input(Html) ->
+    {match, [Tag]} = re:run(
+        Html,
+        <<"<input[^>]*id=\"monitor-search\"[^>]*>">>,
+        [{capture, first, binary}]
+    ),
+    {match, [Az]} = re:run(
+        Tag,
+        <<"az=\"([^\"]+)\"">>,
+        [{capture, all_but_first, binary}]
+    ),
+    {Tag, Az}.
+
+has_value_attr_op([?OP_SET_ATTR, Target, <<"value">> | _], Target) ->
+    true;
+has_value_attr_op([Head | Tail], Target) ->
+    has_value_attr_op(Head, Target) orelse has_value_attr_op(Tail, Target);
+has_value_attr_op(_, _) ->
+    false.
+
+wallboard_render_state(Search) ->
+    #{
+        id => <<"wallboard">>,
+        items => [],
+        monitors => leveilleur_ui:stream([]),
+        counts => #{down => 0, warn => 0, up => 0, paused => 0, pending => 0},
+        projects => [],
+        filter => all,
+        project_filter => <<"all">>,
+        search => Search,
+        empty => true,
+        filtered_empty => false,
+        admin => false,
+        authenticated => true,
+        csrf => <<"csrf">>,
+        user_name => <<"Admin">>,
+        avatar => <<"A">>
+    }.
 
 wallboard_issues() ->
     {State, #{}, []} = leveilleur_wallboard_view:handle_event(
