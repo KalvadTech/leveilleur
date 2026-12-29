@@ -166,7 +166,8 @@ authorized_event(<<"toggle_pause">>, #{<<"id">> := Id}, Bindings) ->
 authorized_event(_Event, _Payload, Bindings) ->
     {Bindings, #{}, []}.
 
-handle_info({check_result, _Monitor, _Result}, Bindings) -> {refresh(Bindings), #{}, []};
+handle_info({check_result, #monitor{id = Id}, _Result}, #{monitor_id := Id} = Bindings) -> {refresh(Bindings), #{}, []};
+handle_info({check_result, _Monitor, _Result}, Bindings) -> {Bindings#{counts => leveilleur_ui:counts()}, #{}, []};
 handle_info(config_changed, Bindings) -> {refresh(Bindings), #{}, []};
 handle_info({session_revoked, _} = Info, Bindings) -> leveilleur_ui:auth_info(Info, Bindings);
 handle_info({role_changed, _} = Info, Bindings) -> leveilleur_ui:auth_info(Info, Bindings);
