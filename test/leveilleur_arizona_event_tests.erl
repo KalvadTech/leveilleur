@@ -43,6 +43,12 @@ wallboard_search() ->
     ?assertEqual([<<"api">>], stream_ids(State)).
 
 wallboard_search_value() ->
+    ControlTemplate0 = topbar_template(<<"csrf-one">>),
+    {ControlHtml0, ControlSnapshot} = arizona_render:render(ControlTemplate0),
+    {_ControlTag, ControlAz} = csrf_input(iolist_to_binary(ControlHtml0)),
+    ControlTemplate1 = topbar_template(<<"csrf-two">>),
+    {ControlOps, _ControlSnapshot1} = arizona_diff:diff(ControlTemplate1, ControlSnapshot),
+    ?assertEqual(true, has_value_attr_op(ControlOps, ControlAz)),
     Template0 = leveilleur_wallboard_view:render(wallboard_render_state(<<>>)),
     {Html, Snapshot} = arizona_render:render(Template0),
     {SearchTag, SearchAz} = monitor_search_input(iolist_to_binary(Html)),
@@ -51,18 +57,39 @@ wallboard_search_value() ->
     {Ops, _Snapshot1} = arizona_diff:diff(Template1, Snapshot),
     ?assertEqual(false, has_value_attr_op(Ops, SearchAz)).
 
+topbar_template(Csrf) ->
+    leveilleur_ui_components:topbar(#{
+        counts => #{down => 0, warn => 0, up => 0},
+        admin => false,
+        authenticated => true,
+        csrf => Csrf,
+        user_name => <<"Admin">>,
+        avatar => <<"A">>
+    }).
+
 monitor_search_input(Html) ->
     {match, [Tag]} = re:run(
         Html,
         <<"<input[^>]*id=\"monitor-search\"[^>]*>">>,
         [{capture, first, binary}]
     ),
+    {Tag, input_az(Tag)}.
+
+csrf_input(Html) ->
+    {match, [Tag]} = re:run(
+        Html,
+        <<"<input[^>]*name=\"csrf\"[^>]*>">>,
+        [{capture, first, binary}]
+    ),
+    {Tag, input_az(Tag)}.
+
+input_az(Tag) ->
     {match, [Az]} = re:run(
         Tag,
         <<"az=\"([^\"]+)\"">>,
         [{capture, all_but_first, binary}]
     ),
-    {Tag, Az}.
+    Az.
 
 has_value_attr_op([?OP_SET_ATTR, Target, <<"value">> | _], Target) ->
     true;
