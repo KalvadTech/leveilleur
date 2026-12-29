@@ -1,15 +1,13 @@
 -module(leveilleur_arizona_event_tests).
 
 -include_lib("eunit/include/eunit.hrl").
--include_lib("arizona/include/arizona_wire.hrl").
 
 -include("leveilleur.hrl").
 
 wallboard_filters_test_() ->
     [
         {"search", fun wallboard_search/0},
-        {"search keeps client input value", fun wallboard_search_value/0},
-        {"search input is debounced", fun wallboard_search_debounce/0},
+        {"search input is debounced and server owned", fun wallboard_search_input/0},
         {"issues", fun wallboard_issues/0},
         {"project", fun wallboard_project/0}
     ].
@@ -43,68 +41,19 @@ wallboard_search() ->
     ),
     ?assertEqual([<<"api">>], stream_ids(State)).
 
-wallboard_search_value() ->
-    ControlTemplate0 = topbar_template(<<"csrf-one">>),
-    {ControlHtml0, ControlSnapshot} = arizona_render:render(ControlTemplate0),
-    {_ControlTag, ControlAz} = csrf_input(iolist_to_binary(ControlHtml0)),
-    ControlTemplate1 = topbar_template(<<"csrf-two">>),
-    {ControlOps, _ControlSnapshot1} = arizona_diff:diff(ControlTemplate1, ControlSnapshot),
-    ?assertEqual(true, has_value_attr_op(ControlOps, ControlAz)),
-    Template0 = leveilleur_wallboard_view:render(wallboard_render_state(<<>>)),
-    {Html, Snapshot} = arizona_render:render(Template0),
-    {SearchTag, SearchAz} = monitor_search_input(iolist_to_binary(Html)),
-    ?assertNotEqual(nomatch, binary:match(SearchTag, <<"az-local=">>)),
-    Template1 = leveilleur_wallboard_view:render(wallboard_render_state(<<"api">>)),
-    {Ops, _Snapshot1} = arizona_diff:diff(Template1, Snapshot),
-    ?assertEqual(false, has_value_attr_op(Ops, SearchAz)).
-
-wallboard_search_debounce() ->
+wallboard_search_input() ->
     {Html, _Snapshot} = arizona_render:render(
-        leveilleur_wallboard_view:render(wallboard_render_state(<<>>))
+        leveilleur_wallboard_view:render(wallboard_render_state(<<"api">>))
     ),
-    {Tag, _Az} = monitor_search_input(iolist_to_binary(Html)),
-    ?assertNotEqual(nomatch, binary:match(Tag, <<"az-debounce=\"200\"">>)).
-
-topbar_template(Csrf) ->
-    leveilleur_ui_components:topbar(#{
-        counts => #{down => 0, warn => 0, up => 0},
-        admin => false,
-        authenticated => true,
-        csrf => Csrf,
-        user_name => <<"Admin">>,
-        avatar => <<"A">>
-    }).
-
-monitor_search_input(Html) ->
     {match, [Tag]} = re:run(
         Html,
         <<"<input[^>]*id=\"monitor-search\"[^>]*>">>,
         [{capture, first, binary}]
     ),
-    {Tag, input_az(Tag)}.
-
-csrf_input(Html) ->
-    {match, [Tag]} = re:run(
-        Html,
-        <<"<input[^>]*name=\"csrf\"[^>]*>">>,
-        [{capture, first, binary}]
-    ),
-    {Tag, input_az(Tag)}.
-
-input_az(Tag) ->
-    {match, [Az]} = re:run(
-        Tag,
-        <<"az=\"([^\"]+)\"">>,
-        [{capture, all_but_first, binary}]
-    ),
-    Az.
-
-has_value_attr_op([?OP_SET_ATTR, Target, <<"value">> | _], Target) ->
-    true;
-has_value_attr_op([Head | Tail], Target) ->
-    has_value_attr_op(Head, Target) orelse has_value_attr_op(Tail, Target);
-has_value_attr_op(_, _) ->
-    false.
+    [
+        ?assertNotEqual(nomatch, binary:match(Tag, Attr))
+     || Attr <- [<<" value=\"api\"">>, <<"az-debounce=\"200\"">>, <<"az-ctl=\"value\"">>]
+    ].
 
 wallboard_render_state(Search) ->
     #{

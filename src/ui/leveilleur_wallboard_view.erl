@@ -61,7 +61,7 @@ render(Bindings) ->
                     ]}
                 ]},
                 {'div', [{class, <<"search-box">>}], [
-                    {input, [{id, <<"monitor-search">>}, {name, <<"search">>}, {type, <<"search">>}, {placeholder, <<"Search monitors or hosts...">>}, {value, ?local(search, ?get(search))}, {'aria-label', <<"Search monitors">>}, {'az-debounce', <<"200">>}, {az_input, arizona_js:push_event(<<"search">>)}]},
+                    {input, [{id, <<"monitor-search">>}, {name, <<"search">>}, {type, <<"search">>}, {placeholder, <<"Search monitors or hosts...">>}, {value, ?get(search)}, {'aria-label', <<"Search monitors">>}, {'az-debounce', <<"200">>}, {az_input, arizona_js:push_event(<<"search">>)}]},
                     {kbd, [], [<<"/">>]}
                 ]}
             ]},
