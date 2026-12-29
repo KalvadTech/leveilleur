@@ -51,11 +51,9 @@ save_result(Monitor, Status, LatencyMs, Reason, Metrics) ->
     {ok, Result}.
 
 history(MonitorId, Limit, SinceMs) ->
-    Start = {MonitorId, SinceMs},
-    End = {MonitorId, 16#7fffffffffffffff},
     Rows = mnesia:dirty_select(check_result, [{
-        {check_result, '$1', '$2', '$3', '$4', '$5'},
-        [{'>=', '$1', {const, Start}}, {'=<', '$1', {const, End}}],
+        {check_result, {MonitorId, '$1'}, '_', '_', '_', '_'},
+        [{'>=', '$1', SinceMs}],
         ['$_']
     }]),
     Sorted = lists:sort(fun(A, B) -> A#check_result.key =< B#check_result.key end, Rows),

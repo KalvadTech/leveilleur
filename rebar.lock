@@ -1,6 +1,12 @@
 {"1.2.0",
-[{<<"arizona">>,{pkg,<<"arizona">>,<<"0.4.0">>},0},
- {<<"arizona_cowboy">>,{pkg,<<"arizona_cowboy">>,<<"0.1.0">>},0},
+[{<<"arizona">>,
+  {git,"https://github.com/arizona-framework/arizona.git",
+       {ref,"23b094476b807dda8ca1feebcb27598a4f50eb1e"}},
+  0},
+ {<<"arizona_cowboy">>,
+  {git,"https://github.com/arizona-framework/arizona_cowboy.git",
+       {ref,"d6e7f3876f1a144debefaa34cde58476c2be66a3"}},
+  0},
  {<<"cowboy">>,{pkg,<<"cowboy">>,<<"2.23.0">>},0},
  {<<"cowlib">>,{pkg,<<"cowlib">>,<<"2.24.0">>},1},
  {<<"ezstd">>,{pkg,<<"ezstd">>,<<"1.2.5">>},0},
@@ -21,8 +27,6 @@
   1}]}.
 [
 {pkg_hash,[
- {<<"arizona">>, <<"2700535AE2DC3F075665F4C0D3DE39D53F87CFFC412D6E17CD1616988E6E545F">>},
- {<<"arizona_cowboy">>, <<"E758702F937D9DBB0A10BBBFB78E05F30A79304ECB9C094642B4BA81E0D2E096">>},
  {<<"cowboy">>, <<"B76410B9F7E4E639B530EFBDDA3F035B238DAA8B0B8C04DA109BF03CB46F42AD">>},
  {<<"cowlib">>, <<"413E233EEDFB4CE9C5257902467BEDAA9FB39396F50A862EE1FD4530DAC4E8DD">>},
  {<<"ezstd">>, <<"3694D547DF9F09ACFC10E12F725FC29317D20ACFD8D45DC2D58BC43C55168593">>},
@@ -34,8 +38,6 @@
  {<<"telemetry">>, <<"D0333FA869361E6833D6FF8E806FF4D8553FE1332FCCE0AF86C7381951A1DC2F">>},
  {<<"telemetry_registry">>, <<"701576890320BE6428189BFF963E865E8F23E0FF3615EADE8F78662BE0FC003C">>}]},
 {pkg_hash_ext,[
- {<<"arizona">>, <<"773EF39F9F9F9155F5292AD97EB26371726F67CF82BA6E098077301CBAF6D59F">>},
- {<<"arizona_cowboy">>, <<"24F396D7662EDC438A4EFE38F73788324838F0C4657F76D450C332078843EB63">>},
  {<<"cowboy">>, <<"40B15386B441034566FF84EC98323A7D526FFDBE9AE7211931996773B6A1CE4D">>},
  {<<"cowlib">>, <<"08B5F7B5F3D71D338F049765349012FDD32CE3D00C37C9830E2FEB0FE1C58897">>},
  {<<"ezstd">>, <<"6C60A1E3D77C691C5EC54351BDC55712F899BD4D76A88E24B73DABE5B31B77A4">>},

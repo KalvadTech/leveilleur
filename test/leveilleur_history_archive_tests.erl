@@ -10,6 +10,9 @@ history_archive_test_() ->
     {foreach, fun setup/0, fun cleanup/1, [
         {"short retention reads the 24h window from Parquet", fun short_retention/0},
         {"enough recent rows skip Parquet", fun limit_from_mnesia/0},
+        {"a range at the retention limit skips Parquet", fun retention_limit/0},
+        {"history returns only the rows of its monitor", fun monitor_rows/0},
+        {"the details page reloads only for its own monitor", fun details_refresh/0},
         {"partitions before the range are not read", fun date_pruning/0},
         {"complete days are compacted into one file", fun compaction/0},
         {"days still receiving rows are not compacted", fun open_day/0},
@@ -34,6 +37,33 @@ limit_from_mnesia() ->
     ok = mnesia:dirty_write(Recent),
     ok = write_partition([result(<<"api">>, Now, down)]),
     ?assertEqual([Recent], leveilleur_history_archive:range(<<"api">>, 0, 1)).
+
+retention_limit() ->
+    Now = erlang:system_time(millisecond),
+    Recent = result(<<"api">>, Now - 1000, up),
+    ok = mnesia:dirty_write(Recent),
+    ok = write_partition([result(<<"api">>, Now, down)]),
+    ?assertEqual(
+        [Recent], leveilleur_history_archive:range(<<"api">>, Now - ?DAY_MS - 5, 1000)
+    ).
+
+monitor_rows() ->
+    [Old, First, Last] = [result(<<"api">>, Timestamp, up) || Timestamp <- [1, 2, 3]],
+    Others = [result(Id, 3, down) || Id <- [<<"aph">>, <<"api2">>, <<"web">>]],
+    lists:foreach(fun mnesia:dirty_write/1, [Old, First, Last | Others]),
+    ?assertEqual([Last, First], leveilleur_history:history(<<"api">>, 10, 2)),
+    ?assertEqual([Last], leveilleur_history:history(<<"api">>, 1, 0)).
+
+details_refresh() ->
+    Bindings = #{monitor_id => <<"api">>, details => kept, counts => old, trend => kept},
+    Check = fun(Id) ->
+        Info = {check_result, #monitor{id = Id}, result(Id, 1, up)},
+        {New, _, _} = leveilleur_monitor_details_view:handle_info(Info, Bindings),
+        New
+    end,
+    Counts = #{down => 0, warn => 0, up => 0},
+    ?assertEqual(Bindings#{counts => Counts}, Check(<<"web">>)),
+    ?assertMatch(#{details := {error, not_found}, trend := #{checks := 0}}, Check(<<"api">>)).
 
 date_pruning() ->
     Now = erlang:system_time(millisecond),
@@ -164,7 +194,11 @@ setup() ->
         {attributes, record_info(fields, settings)},
         {ram_copies, [node()]}
     ]),
-    ok = mnesia:wait_for_tables([check_result, settings], 5000),
+    {atomic, ok} = mnesia:create_table(monitor, [
+        {attributes, record_info(fields, monitor)},
+        {ram_copies, [node()]}
+    ]),
+    ok = mnesia:wait_for_tables([check_result, settings, monitor], 5000),
     {PreviousDir, PreviousDataDir, Dir}.
 
 cleanup({PreviousDir, PreviousDataDir, Dir}) ->
