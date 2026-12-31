@@ -8,7 +8,9 @@ error_page_test_() ->
         {"JSON errors stay unchanged", fun json_error/0},
         {"successful responses stay unchanged", fun success_response/0},
         {"LiveView failures have visible hooks", fun live_hooks/0},
-        {"stream responses keep the Cowboy response tag", fun stream_response/0}
+        {"the access log keeps other responses as they are", fun logged_response/0},
+        {"the access log puts the error page on an HTML 502", fun logged_error/0},
+        {"the access log passes a crash on to the server", fun logged_crash/0}
     ].
 
 html_error() ->
@@ -47,19 +49,42 @@ success_response() ->
         leveilleur_error_page:response(200, Headers, Body, <<"request-123">>)
     ).
 
-stream_response() ->
-    Req = #{
-        ref => test_request,
+logged_response() ->
+    Req = request(),
+    lists:foreach(
+        fun(Response) ->
+            ?assertEqual(
+                {Response, Req},
+                leveilleur_access_log:call(Req, fun(R) -> {Response, R} end, #{})
+            )
+        end,
+        [
+            {200, [{<<"set-cookie">>, <<"a=1">>}, {<<"set-cookie">>, <<"b=2">>}], <<"ok">>},
+            {502, [{<<"content-type">>, <<"application/json">>}], <<"{}">>},
+            {websocket, ?MODULE, #{}}
+        ]
+    ).
+
+logged_error() ->
+    Response = {502, [{<<"content-type">>, <<"text/html; charset=utf-8">>}], <<"bare">>},
+    {{502, _Headers, Html}, _Req} = leveilleur_access_log:call(
+        request(), fun(R) -> {Response, R} end, #{}
+    ),
+    assert_contains(Html, [<<"Request failed">>, <<"request-123">>]).
+
+logged_crash() ->
+    ?assertError(boom, leveilleur_access_log:call(request(), fun(_) -> error(boom) end, #{})).
+
+request() ->
+    #{
         peer => {{127, 0, 0, 1}, 12345},
         method => <<"GET">>,
+        target => <<"/healthz">>,
         path => <<"/healthz">>,
-        headers => #{},
-        version => 'HTTP/1.1'
-    },
-    Opts = #{env => #{}, middlewares => [], stream_handlers => [cowboy_stream_h]},
-    {_, State} = leveilleur_access_log_stream:init(1, Req, Opts),
-    {Commands, _} = leveilleur_access_log_stream:info(1, {response, 200, #{}, <<"ok">>}, State),
-    ?assertMatch([{response, 200, #{}, <<"ok">>}], Commands).
+        headers => [],
+        version => {1, 1},
+        request_id => <<"request-123">>
+    }.
 
 live_hooks() ->
     {ok, Source} = file:read_file(filename:join(["priv", "static", "live.js"])),

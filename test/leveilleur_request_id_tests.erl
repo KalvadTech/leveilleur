@@ -2,6 +2,8 @@
 -include_lib("arizona/include/arizona_stateful.hrl").
 -include_lib("eunit/include/eunit.hrl").
 
+-define(LISTENER, leveilleur_request_id_listener).
+
 -export([mount/1, render/1, capture/2]).
 
 mount(_Bindings) -> error(test_crash).
@@ -62,19 +64,13 @@ recv_all(Socket, Acc) ->
     end.
 
 setup() ->
-    {ok, _} = application:ensure_all_started([arizona, arizona_cowboy]),
-    {ok, _} = cowboy:start_clear(?MODULE, [{port, 0}], #{
-        stream_handlers => [leveilleur_access_log_stream, cowboy_stream_h],
-        middlewares => [arizona_cowboy_middleware, cowboy_router, cowboy_handler],
-        env => #{dispatch => cowboy_router:compile([{'_', []}])}
-    }),
+    {ok, _} = application:ensure_all_started([arizona, roadrunner]),
     Route =
         {live, <<"/crash">>, ?MODULE, #{
             bindings => #{id => <<"crash">>}, middlewares => [{?MODULE, capture}]
         }},
-    ok = arizona_cowboy_server:mount(?MODULE, leveilleur_http:arizona_options([Route])),
-    ranch:get_port(?MODULE).
+    {ok, _} = leveilleur_http:start_listener(?LISTENER, 0, [], [Route]),
+    roadrunner_listener:port(?LISTENER).
 
 cleanup(_Port) ->
-    _ = arizona_cowboy_server:unmount(?MODULE),
-    ok = cowboy:stop_listener(?MODULE).
+    ok = leveilleur_http:stop_listener(?LISTENER).

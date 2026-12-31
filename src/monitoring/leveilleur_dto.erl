@@ -145,6 +145,7 @@ error(not_found) -> <<"not found">>;
 error(unauthorized) -> <<"authentication required">>;
 error(forbidden) -> <<"insufficient scope">>;
 error(invalid_json) -> <<"invalid JSON">>;
+error(invalid_body) -> <<"invalid request body">>;
 error({invalid, Field, Message}) ->
     leveilleur_util:json_encode(#{<<"field">> => Field, <<"message">> => Message});
 error({in_use, Message}) -> Message;

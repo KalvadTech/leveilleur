@@ -1,50 +1,63 @@
 -module(leveilleur_http).
 -behaviour(gen_server).
 
--export([start_link/0, stop/0, arizona_options/1]).
+-export([start_link/0, stop/0, start_listener/4, stop_listener/1]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, terminate/2]).
+
+%% Roadrunner registers a listener under its name, and this server has ?MODULE.
+-define(LISTENER, leveilleur_http_listener).
+-define(DRAIN_MS, 2000).
 
 start_link() ->
     gen_server:start_link({local, ?MODULE}, ?MODULE, [], []).
 
 init([]) ->
     process_flag(trap_exit, true),
-    start_listener().
-
-start_listener() ->
-    Dispatch = cowboy_router:compile([{'_', [
-        {"/healthz", leveilleur_health_handler, []},
-        {"/badges/projects/:id", leveilleur_badge_handler, #{kind => project}},
-        {"/badges/monitors/:id", leveilleur_badge_handler, #{kind => monitor}},
-        {"/admin", leveilleur_admin_redirect_handler, []},
-        {"/api/v1/[...]", leveilleur_api_handler, []},
-        {"/welcome", leveilleur_auth_handler, []},
-        {"/setup", leveilleur_auth_handler, []},
-        {"/setup/local", leveilleur_auth_handler, []},
-        {"/login", leveilleur_auth_handler, []},
-        {"/logout", leveilleur_auth_handler, []},
-        {"/auth/oidc/[...]", leveilleur_auth_handler, []},
-        {"/static/:version/[...]", leveilleur_static_handler, {priv_dir, leveilleur, "static"}},
-        {"/[...]", leveilleur_not_found_handler, []}
-    ]}]),
-    ProtocolOptions = #{
-        stream_handlers => [leveilleur_access_log_stream, cowboy_stream_h],
-        middlewares => [arizona_cowboy_middleware, cowboy_router, cowboy_handler],
-        env => #{dispatch => Dispatch},
-        enable_connect_protocol => true
-    },
-    case cowboy:start_clear(leveilleur_http, [{port, leveilleur_util:port()}], ProtocolOptions) of
+    case start_listener(?LISTENER, leveilleur_util:port(), routes(), arizona_routes()) of
         {ok, _Pid} ->
             try
-                ok = arizona_cowboy_server:mount(leveilleur_http, arizona_options(arizona_routes())),
                 ok = leveilleur_oidc:reload(),
                 {ok, #{}}
             catch
                 Class:Reason ->
-                    _ = cowboy:stop_listener(leveilleur_http),
+                    ok = stop_listener(?LISTENER),
                     {stop, {listener_init, Class, Reason}}
             end;
         {error, Reason} -> {stop, Reason}
+    end.
+
+%% The last route takes every other request: Roadrunner answers a path or a
+%% method without a route before any middleware, so it would not be logged.
+%% With manual body reads each handler keeps its own size limit.
+start_listener(Name, Port, Routes, ArizonaRoutes) ->
+    BuildOpts = arizona_route:build_opts(
+        ArizonaRoutes, #{error_template => {leveilleur_error_page, live_error}}
+    ),
+    ok = arizona_roadrunner_router:compile_routes(ArizonaRoutes, BuildOpts, Name),
+    AllRoutes = Routes ++ arizona_roadrunner_router:routes(ArizonaRoutes, BuildOpts),
+    Table = roadrunner_router:compile(AllRoutes, []),
+    Fallback = {<<"/*path">>, leveilleur_not_found_handler, Table},
+    Result = roadrunner:start_listener(Name, #{
+        port => Port,
+        protocols => [http1, http2],
+        body_buffering => manual,
+        middlewares => [leveilleur_access_log],
+        routes => AllRoutes ++ [Fallback]
+    }),
+    case Result of
+        {ok, _Pid} -> ok;
+        {error, _Reason} -> arizona_roadrunner_router:forget_routes(Name)
+    end,
+    Result.
+
+%% The drain closes live pages with a code that makes the client reconnect.
+stop_listener(Name) ->
+    case whereis(Name) of
+        undefined -> ok;
+        _Pid ->
+            _ = roadrunner_listener:drain(Name, ?DRAIN_MS),
+            _ = roadrunner:stop_listener(Name),
+            arizona_roadrunner_router:forget_routes(Name)
     end.
 
 handle_call(_Request, _From, State) -> {reply, ok, State}.
@@ -56,8 +69,7 @@ terminate(_Reason, _State) ->
     ok.
 
 stop() ->
-    _ = cowboy:stop_listener(leveilleur_http),
-    _ = arizona_cowboy_server:unmount(leveilleur_http),
+    ok = stop_listener(?LISTENER),
     wait_for_port(leveilleur_util:port(), 100).
 
 wait_for_port(_Port, 0) -> {error, listener_stop_timeout};
@@ -72,8 +84,34 @@ wait_for_port(Port, Attempts) ->
         {error, Reason} -> {error, Reason}
     end.
 
-arizona_options(Routes) ->
-    #{routes => Routes, error_template => {leveilleur_error_page, live_error}}.
+routes() ->
+    [
+        {<<"/healthz">>, leveilleur_health_handler},
+        {<<"/badges/projects/:id">>, leveilleur_badge_handler, #{kind => project}},
+        {<<"/badges/monitors/:id">>, leveilleur_badge_handler, #{kind => monitor}},
+        {<<"/admin">>, leveilleur_admin_redirect_handler},
+        {<<"/api/v1/*path">>, leveilleur_api_handler},
+        {<<"/welcome">>, leveilleur_auth_handler},
+        {<<"/setup">>, leveilleur_auth_handler},
+        {<<"/setup/local">>, leveilleur_auth_handler},
+        {<<"/login">>, leveilleur_auth_handler},
+        {<<"/logout">>, leveilleur_auth_handler},
+        {<<"/auth/oidc/*path">>, leveilleur_auth_handler}
+        | static_routes(leveilleur_util:asset_version())
+    ].
+
+%% Asset URLs carry the build version, so files under the current version
+%% are cached for good. Any other version (an old node during a rollout or
+%% "dev") must be checked again each time.
+static_routes(<<"dev">>) ->
+    [static_route(<<":version">>, <<"no-cache">>)];
+static_routes(Version) ->
+    [static_route(Version, <<"public, max-age=31536000, immutable">>) | static_routes(<<"dev">>)].
+
+static_route(Version, CacheControl) ->
+    {<<"/static/", Version/binary, "/*path">>, roadrunner_static, #{
+        dir => {priv, leveilleur, <<"static">>}, cache_control => CacheControl
+    }}.
 
 arizona_routes() ->
     Extract = arizona_middleware:extract([path_bindings, params, cookies]),

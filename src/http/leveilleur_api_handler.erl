@@ -2,35 +2,37 @@
 
 -include("leveilleur.hrl").
 
--export([init/2]).
+-behaviour(roadrunner_handler).
 
-init(Req0, State) ->
-    Parts = path_parts(cowboy_req:path(Req0)),
-    Method = cowboy_req:method(Req0),
+-export([handle/1]).
+
+handle(Req0) ->
+    Parts = path_parts(roadrunner_req:raw_path(Req0)),
+    Method = roadrunner_req:method(Req0),
     Scope = required_scope(Parts, Method),
     case authenticate(Req0, Scope) of
         {ok, Auth} ->
             case authorize_csrf(Req0, Method, Auth) of
-                ok -> dispatch(Parts, Method, Req0, State);
-                {error, Reason} -> finish_error(Reason, Req0, State)
+                ok -> dispatch(Parts, Method, Req0);
+                {error, Reason} -> finish_error(Reason, Req0)
             end;
-        {error, Reason} -> finish_error(Reason, Req0, State)
+        {error, Reason} -> finish_error(Reason, Req0)
     end.
 
-dispatch(Parts, Method, Req0, State) ->
+dispatch(Parts, Method, Req0) ->
     case Method of
-        <<"GET">> -> respond(route(Parts, Method, #{}, Req0), Req0, State);
-        <<"POST">> -> with_json(Parts, Method, Req0, State);
-        <<"PUT">> -> with_json(Parts, Method, Req0, State);
-        <<"PATCH">> -> with_json(Parts, Method, Req0, State);
-        <<"DELETE">> -> with_json(Parts, Method, Req0, State);
-        _ -> finish_error(method_not_allowed, Req0, State)
+        <<"GET">> -> respond(route(Parts, Method, #{}, Req0), Req0);
+        <<"POST">> -> with_json(Parts, Method, Req0);
+        <<"PUT">> -> with_json(Parts, Method, Req0);
+        <<"PATCH">> -> with_json(Parts, Method, Req0);
+        <<"DELETE">> -> with_json(Parts, Method, Req0);
+        _ -> finish_error(method_not_allowed, Req0)
     end.
 
-with_json(Parts, Method, Req0, State) ->
+with_json(Parts, Method, Req0) ->
     case leveilleur_http_util:read_json(Req0) of
-        {ok, Input, Req1} -> respond(route(Parts, Method, Input, Req1), Req1, State);
-        {error, Reason, Req1} -> finish_error(Reason, Req1, State)
+        {ok, Input, Req1} -> respond(route(Parts, Method, Input, Req1), Req1);
+        {error, Reason, Req1} -> finish_error(Reason, Req1)
     end.
 
 route([<<"status">>], <<"GET">>, _Input, _Req) -> data(leveilleur_service:status_summary());
@@ -59,7 +61,7 @@ route([<<"monitors">>, Id], Method, Input, _Req) ->
         _ -> {error, method_not_allowed}
     end;
 route([<<"monitors">>, Id, <<"history">>], <<"GET">>, _Input, Req) ->
-    Params = cowboy_req:parse_qs(Req),
+    Params = roadrunner_req:parse_qs(Req),
     case proplists:get_value(<<"days">>, Params, undefined) of
         undefined ->
             Limit = min(1000, max(1, leveilleur_util:integer(proplists:get_value(<<"limit">>, Params, <<"100">>), 100))),
@@ -99,7 +101,7 @@ route([<<"alert-channels">>, Id, <<"preview">>], <<"POST">>, Input, _Req) ->
 route([<<"alert-channels">>, Id, <<"test">>], <<"POST">>, _Input, _Req) ->
     service(leveilleur_service:test_alert_channel(Id), fun(_) -> #{<<"sent">> => true} end, 200);
 route([<<"alert-rules">>], <<"GET">>, _Input, Req) ->
-    Rules = case proplists:get_value(<<"monitor_id">>, cowboy_req:parse_qs(Req), undefined) of
+    Rules = case proplists:get_value(<<"monitor_id">>, roadrunner_req:parse_qs(Req), undefined) of
         undefined -> leveilleur_service:list_alert_rules();
         MonitorId -> leveilleur_service:list_alert_rules(MonitorId)
     end,
@@ -178,7 +180,7 @@ authorize_csrf(Req, Method, #{kind := session, session := Session}) ->
 authorize_csrf(_Req, _Method, _Auth) -> ok.
 
 credentials_present(Req) ->
-    Headers = cowboy_req:headers(Req),
+    Headers = leveilleur_http_util:headers(Req),
     maps:is_key(<<"authorization">>, Headers) orelse maps:is_key(<<"x-api-key">>, Headers).
 
 required_scope([<<"settings">> | _], _) -> admin;
@@ -221,24 +223,20 @@ no_content(Result) ->
         {error, Reason} -> {error, Reason}
     end.
 
-respond({error, Reason}, Req, State) -> finish_error(Reason, Req, State);
-respond({Status, empty}, Req0, State) ->
-    Req = cowboy_req:reply(Status, leveilleur_http_util:no_store(), Req0),
-    {ok, Req, State};
-respond({Status, Body}, Req0, State) ->
-    Req = leveilleur_http_util:json(Status, Body, Req0),
-    {ok, Req, State}.
+respond({error, Reason}, Req) -> finish_error(Reason, Req);
+respond({Status, empty}, Req) ->
+    leveilleur_http_util:reply(Status, leveilleur_http_util:no_store(), <<>>, Req);
+respond({Status, Body}, Req) ->
+    leveilleur_http_util:json(Status, Body, Req).
 
-finish_error(Reason, Req0, State) ->
-    Status = error_status(Reason),
-    Body = error_body(Reason),
-    Req = leveilleur_http_util:json(Status, Body, Req0),
-    {ok, Req, State}.
+finish_error(Reason, Req) ->
+    leveilleur_http_util:json(error_status(Reason), error_body(Reason), Req).
 
 error_status(not_found) -> 404;
 error_status(unauthorized) -> 401;
 error_status(forbidden) -> 403;
 error_status(invalid_json) -> 400;
+error_status(invalid_body) -> 400;
 error_status(body_too_large) -> 413;
 error_status(method_not_allowed) -> 405;
 error_status({invalid, _, _}) -> 422;

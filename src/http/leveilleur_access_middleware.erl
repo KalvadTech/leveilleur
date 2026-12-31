@@ -5,7 +5,7 @@
 -export([live_admin/2, live_wallboard/2, live_status/2]).
 
 %% Arizona runs route middlewares on the HTTP render, the WebSocket upgrade, and
-%% every navigate or patch frame. A check on the raw path in a Cowboy middleware
+%% every navigate or patch frame. A check on the raw path in a listener middleware
 %% misses those frames and other spellings of the path, so each live route
 %% carries its own guard.
 live_admin(Req, Bindings) -> live(fun authorize_admin/2, Req, Bindings).

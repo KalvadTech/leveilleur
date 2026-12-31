@@ -17,9 +17,9 @@
         ssl,
         inets,
         xmerl,
-        cowboy,
+        roadrunner,
         arizona,
-        arizona_cowboy,
+        arizona_roadrunner,
         oidcc,
         gen_smtp
     ]},

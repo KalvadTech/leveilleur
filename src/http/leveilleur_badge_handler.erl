@@ -1,10 +1,14 @@
 -module(leveilleur_badge_handler).
 
--export([init/2]).
+-behaviour(roadrunner_handler).
 
-init(Req0, #{kind := Kind} = State) ->
-    Id = trim_svg(cowboy_req:binding(id, Req0)),
-    Metric = case proplists:get_value(<<"metric">>, cowboy_req:parse_qs(Req0), <<"status">>) of
+-export([handle/1]).
+
+handle(Req) ->
+    #{kind := Kind} = roadrunner_req:state(Req),
+    #{<<"id">> := Name} = roadrunner_req:bindings(Req),
+    Id = trim_svg(Name),
+    Metric = case proplists:get_value(<<"metric">>, roadrunner_req:parse_qs(Req), <<"status">>) of
         <<"uptime">> -> uptime;
         _ -> status
     end,
@@ -12,10 +16,10 @@ init(Req0, #{kind := Kind} = State) ->
         project -> leveilleur_badges:project(Id, Metric);
         monitor -> leveilleur_badges:monitor(Id, Metric)
     end,
-    respond(Result, Req0, State).
+    respond(Result, Req).
 
-respond({ok, Public, Badge}, Req0, State) ->
-    case authorize(Public, Req0) of
+respond({ok, Public, Badge}, Req) ->
+    case authorize(Public, Req) of
         true ->
             Cache = case Public of
                 true -> <<"public, max-age=30">>;
@@ -25,15 +29,12 @@ respond({ok, Public, Badge}, Req0, State) ->
                 <<"content-type">> => <<"image/svg+xml; charset=utf-8">>,
                 <<"cache-control">> => Cache
             },
-            Req = cowboy_req:reply(200, Headers, leveilleur_badges:render(Badge), Req0),
-            {ok, Req, State};
+            leveilleur_http_util:reply(200, Headers, leveilleur_badges:render(Badge), Req);
         false ->
-            Req = leveilleur_http_util:text(401, <<"text/plain; charset=utf-8">>, <<"Authentication required">>, Req0),
-            {ok, Req, State}
+            leveilleur_http_util:text(401, <<"text/plain; charset=utf-8">>, <<"Authentication required">>, Req)
     end;
-respond({error, not_found}, Req0, State) ->
-    Req = leveilleur_http_util:text(404, <<"text/plain; charset=utf-8">>, <<"Not found">>, Req0),
-    {ok, Req, State}.
+respond({error, not_found}, Req) ->
+    leveilleur_http_util:text(404, <<"text/plain; charset=utf-8">>, <<"Not found">>, Req).
 
 authorize(true, _Req) -> true;
 authorize(false, Req) ->
