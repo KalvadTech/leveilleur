@@ -12,7 +12,7 @@ mount(Bindings) ->
         false -> ok
     end,
     MonitorId = maps:get(<<"id">>, Bindings, undefined),
-    Session = leveilleur_ui:session(maps:get(cookies, Bindings, [])),
+    Session = leveilleur_ui:live_session(Bindings),
     Base = maps:merge(Session, #{
         id => maps:get(id, Bindings),
         monitor_id => MonitorId,

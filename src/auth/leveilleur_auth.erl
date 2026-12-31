@@ -14,7 +14,7 @@
 ]).
 
 authenticate_req(Req, Scope) ->
-    authenticate_headers(cowboy_req:headers(Req), Scope).
+    authenticate_headers(leveilleur_http_util:headers(Req), Scope).
 
 authenticate_headers(Headers, Scope) ->
     case bearer_token(Headers) of
@@ -51,7 +51,7 @@ authenticate_api_key(Token, Scope) ->
     end.
 
 session_from_req(Req) ->
-    session_from_cookies(cowboy_req:parse_cookies(Req)).
+    session_from_cookies(roadrunner_req:parse_cookies(Req)).
 
 session_from_cookies(Cookies) ->
     case lists:keyfind(<<"lv_session">>, 1, Cookies) of
@@ -71,14 +71,14 @@ has_scope(Auth, Scope) ->
 role(#session{claims = Claims}) -> maps:get(<<"role">>, Claims, user).
 
 require_csrf(Req, Session) ->
-    Header = cowboy_req:header(<<"x-csrf-token">>, Req, <<>>),
+    Header = leveilleur_http_util:header(<<"x-csrf-token">>, Req, <<>>),
     case leveilleur_util:constant_time_equal(Header, Session#session.csrf) of
         true -> ok;
         false -> {error, forbidden}
     end.
 
 cookie_token(Req) ->
-    case lists:keyfind(<<"lv_session">>, 1, cowboy_req:parse_cookies(Req)) of
+    case lists:keyfind(<<"lv_session">>, 1, roadrunner_req:parse_cookies(Req)) of
         {_, Token} -> Token;
         false -> undefined
     end.

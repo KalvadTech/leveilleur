@@ -8,7 +8,7 @@ handle(Event, Payload, Bindings) ->
     case leveilleur_ui:authorization(Bindings) of
         admin -> authorized(Event, Payload, Bindings);
         user -> {leveilleur_ui:refresh_auth(Bindings), #{}, []};
-        unauthorized -> {leveilleur_ui:refresh_auth(Bindings), #{}, [arizona_js:reload()]}
+        unauthorized -> leveilleur_ui:end_page(Bindings)
     end.
 
 authorized(<<"dismiss_toast">>, _Payload, Bindings) ->

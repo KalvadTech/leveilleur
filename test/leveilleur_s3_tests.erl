@@ -3,7 +3,7 @@
 -include_lib("eunit/include/eunit.hrl").
 -include("leveilleur.hrl").
 
--export([init/2]).
+-export([handle/1]).
 
 s3_test_() ->
     {foreach, fun setup/0, fun cleanup/1, [
@@ -91,7 +91,7 @@ application_round_trip(State) ->
     ?assertEqual(
         maps:get(endpoint, Config), maps:get(endpoint, leveilleur_backup_config:current())
     ),
-    Port = ranch:get_port(leveilleur_http),
+    Port = list_to_integer(os:getenv("PORT")),
     {ok, {{_, 200, _}, _, _}} = httpc:request(
         "http://127.0.0.1:" ++ integer_to_list(Port) ++ "/healthz"
     ),
@@ -156,21 +156,18 @@ wait_result(Key, Attempts) ->
             wait_result(Key, Attempts - 1)
     end.
 
-init(Req0, Table) ->
-    Headers = cowboy_req:headers(Req0),
-    Authorization = maps:get(<<"authorization">>, Headers, <<>>),
+handle(Req) ->
+    Table = roadrunner_req:state(Req),
+    Authorization = leveilleur_http_util:header(<<"authorization">>, Req, <<>>),
     case binary:match(Authorization, <<"/garage/s3/aws4_request">>) of
-        nomatch ->
-            Req = cowboy_req:reply(403, #{}, <<"invalid signature region">>, Req0),
-            {ok, Req, Table};
-        _ ->
-            route(Req0, Table)
+        nomatch -> reply(403, #{}, <<"invalid signature region">>, Req);
+        _ -> route(Req, Table)
     end.
 
 route(Req, Table) ->
-    Method = cowboy_req:method(Req),
-    Path = cowboy_req:path(Req),
-    Query = cowboy_req:parse_qs(Req),
+    Method = roadrunner_req:method(Req),
+    Path = roadrunner_req:raw_path(Req),
+    Query = roadrunner_req:parse_qs(Req),
     case Path of
         <<"/backups/">> -> list_bucket(Req, Table, Query);
         <<"/backups">> -> list_bucket(Req, Table, Query);
@@ -196,7 +193,7 @@ object_request(<<"DELETE">>, Key, Query, Req, Table) ->
         {_, UploadId} -> ets:delete(Table, {multipart, UploadId});
         false -> ets:delete(Table, {object, Key})
     end,
-    reply(204, #{}, <<>>, Req, Table).
+    reply(204, #{}, <<>>, Req).
 
 start_multipart(_Key, Req, Table) ->
     UploadId = integer_to_binary(erlang:unique_integer([positive])),
@@ -204,19 +201,19 @@ start_multipart(_Key, Req, Table) ->
         Table, {{multipart, UploadId}, #{headers => metadata_headers(Req), parts => #{}}}
     ),
     Body = xml({'InitiateMultipartUploadResult', [{'UploadId', [binary_to_list(UploadId)]}]}),
-    reply(200, #{<<"content-type">> => <<"application/xml">>}, Body, Req, Table).
+    reply(200, #{<<"content-type">> => <<"application/xml">>}, Body, Req).
 
-upload_part(_Key, Query, Req0, Table) ->
+upload_part(_Key, Query, Req, Table) ->
     {_, UploadId} = lists:keyfind(<<"uploadId">>, 1, Query),
     {_, NumberBinary} = lists:keyfind(<<"partNumber">>, 1, Query),
     Number = binary_to_integer(NumberBinary),
-    {ok, Body, Req} = read_body(Req0, []),
+    Body = iolist_to_binary(roadrunner_req:body(Req)),
     [{_, Multipart}] = ets:lookup(Table, {multipart, UploadId}),
     Parts = maps:get(parts, Multipart),
     ETag = integer_to_binary(erlang:unique_integer([positive])),
     Updated = Multipart#{parts => Parts#{Number => {ETag, Body}}},
     true = ets:insert(Table, {{multipart, UploadId}, Updated}),
-    reply(200, #{<<"etag">> => ETag}, <<>>, Req, Table).
+    reply(200, #{<<"etag">> => ETag}, <<>>, Req).
 
 complete_multipart(Key, Query, Req, Table) ->
     {_, UploadId} = lists:keyfind(<<"uploadId">>, 1, Query),
@@ -229,14 +226,13 @@ complete_multipart(Key, Query, Req, Table) ->
         200,
         #{<<"content-type">> => <<"application/xml">>},
         xml({'CompleteMultipartUploadResult', []}),
-        Req,
-        Table
+        Req
     ).
 
-put_object(Key, Req0, Table) ->
-    {ok, Body, Req} = read_body(Req0, []),
-    store_object(Key, Body, metadata_headers(Req0), Table),
-    reply(200, #{}, <<>>, Req, Table).
+put_object(Key, Req, Table) ->
+    Body = iolist_to_binary(roadrunner_req:body(Req)),
+    store_object(Key, Body, metadata_headers(Req), Table),
+    reply(200, #{}, <<>>, Req).
 
 store_object(Key, Body, Metadata, Table) ->
     Headers = Metadata#{
@@ -248,23 +244,23 @@ store_object(Key, Body, Metadata, Table) ->
 get_object(Key, Head, Req0, Table) ->
     case ets:lookup(Table, {object, Key}) of
         [] ->
-            reply(404, #{}, <<>>, Req0, Table);
+            reply(404, #{}, <<>>, Req0);
         [{_, Object}] ->
             Body = maps:get(body, Object),
             BaseHeaders = (maps:get(headers, Object))#{
                 <<"content-length">> => integer_to_binary(byte_size(Body))
             },
-            case {Head, cowboy_req:header(<<"range">>, Req0)} of
+            case {Head, roadrunner_req:header(<<"range">>, Req0)} of
                 {true, _} ->
-                    reply(200, BaseHeaders, Body, Req0, Table);
+                    reply(200, BaseHeaders, Body, Req0);
                 {false, undefined} ->
-                    reply(200, BaseHeaders, Body, Req0, Table);
+                    reply(200, BaseHeaders, Body, Req0);
                 {false, Range} ->
                     [Start, End] = range(Range),
                     Length = End - Start + 1,
                     Part = binary:part(Body, Start, Length),
                     Headers = BaseHeaders#{<<"content-length">> => integer_to_binary(Length)},
-                    reply(206, Headers, Part, Req0, Table)
+                    reply(206, Headers, Part, Req0)
             end
     end.
 
@@ -301,8 +297,7 @@ list_bucket(Req, Table, Query) ->
         200,
         #{<<"content-type">> => <<"application/xml">>},
         xml({'ListBucketResult', Root}),
-        Req,
-        Table
+        Req
     ).
 
 has_prefix(Key, Prefix) ->
@@ -314,17 +309,12 @@ has_prefix(Key, Prefix) ->
 
 metadata_headers(Req) ->
     maps:filter(
-        fun(Name, _Value) -> has_prefix(Name, <<"x-amz-meta-">>) end, cowboy_req:headers(Req)
+        fun(Name, _Value) -> has_prefix(Name, <<"x-amz-meta-">>) end,
+        leveilleur_http_util:headers(Req)
     ).
 
-read_body(Req0, Acc) ->
-    case cowboy_req:read_body(Req0) of
-        {ok, Data, Req} -> {ok, iolist_to_binary(lists:reverse([Data | Acc])), Req};
-        {more, Data, Req} -> read_body(Req, [Data | Acc])
-    end.
-
-reply(Status, Headers, Body, Req, Table) ->
-    {ok, cowboy_req:reply(Status, Headers, Body, Req), Table}.
+reply(Status, Headers, Body, Req) ->
+    leveilleur_http_util:reply(Status, Headers, Body, Req).
 
 xml(Term) -> iolist_to_binary(xmerl:export_simple([Term], xmerl_xml)).
 
@@ -348,12 +338,12 @@ source_file(Name, State) ->
     Path.
 
 setup() ->
-    {ok, _} = application:ensure_all_started(cowboy),
+    {ok, _} = application:ensure_all_started(roadrunner),
     Table = ets:new(?MODULE, [public, set]),
-    Dispatch = cowboy_router:compile([{'_', [{"/[...]", ?MODULE, Table}]}]),
-    Listener = {?MODULE, erlang:unique_integer([positive])},
-    {ok, _} = cowboy:start_clear(Listener, [{port, 0}], #{env => #{dispatch => Dispatch}}),
-    Port = ranch:get_port(Listener),
+    {ok, _} = roadrunner:start_listener(?MODULE, #{
+        port => 0, max_content_length => 67108864, routes => [{<<"/*path">>, ?MODULE, Table}]
+    }),
+    Port = roadrunner_listener:port(?MODULE),
     Dir = filename:join(
         "/tmp", "leveilleur-s3-" ++ integer_to_list(erlang:unique_integer([positive]))
     ),
@@ -363,7 +353,6 @@ setup() ->
     true = os:putenv("DATA_DIR", Dir),
     ok = filelib:ensure_path(Dir),
     #{
-        listener => Listener,
         port => Port,
         table => Table,
         data_dir => Dir,
@@ -381,7 +370,7 @@ cleanup(State) ->
     end,
     persistent_term:erase({leveilleur_backup_worker, status}),
     _ = application:stop(mnesia),
-    ok = cowboy:stop_listener(maps:get(listener, State)),
+    ok = roadrunner:stop_listener(?MODULE),
     ets:delete(maps:get(table, State)),
     case maps:get(previous_data_dir, State) of
         false -> os:unsetenv("DATA_DIR");

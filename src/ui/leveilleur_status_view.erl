@@ -14,7 +14,7 @@ mount(Bindings) ->
         false -> ok
     end,
     Slug = maps:get(<<"slug">>, Bindings),
-    Session = leveilleur_ui:session(maps:get(cookies, Bindings, [])),
+    Session = leveilleur_ui:live_session(Bindings),
     Project = leveilleur_service:get_project(Slug),
     Items = leveilleur_ui:items(Slug),
     Mode = case Project of

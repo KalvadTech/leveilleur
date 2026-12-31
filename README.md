@@ -11,7 +11,7 @@ Le Veilleur is a self-hosted uptime monitor written in pure Erlang/OTP. It runs 
 - Monitor details with 24h availability, latency stats, and check history.
 - Seven and 30-day history with daily availability, latency, and downtime periods.
 - Local username/password authentication, optional OIDC with PKCE, and role management.
-- REST API and MCP on the same Cowboy listener.
+- REST API and MCP on the same Roadrunner listener.
 - Mnesia for configuration, 24h of single checks, and a year of daily summaries.
 - Email, ntfy, and webhook alerts with thresholds, recovery, and repeat rules. Failed deliveries are retried after 30 seconds, 2 minutes, and 10 minutes.
 - Alert, recovery, and test previews with rendered email HTML, ntfy Markdown, and webhook JSON.

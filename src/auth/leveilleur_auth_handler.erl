@@ -2,17 +2,16 @@
 
 -include("leveilleur.hrl").
 
--export([init/2]).
+-behaviour(roadrunner_handler).
+
+-export([handle/1]).
 
 -ifdef(TEST).
 -export([safe_next/1]).
 -endif.
 
-init(Req0, State) ->
-    Path = cowboy_req:path(Req0),
-    Method = cowboy_req:method(Req0),
-    Req = handle(Path, Method, Req0),
-    {ok, Req, State}.
+handle(Req) ->
+    handle(roadrunner_req:raw_path(Req), roadrunner_req:method(Req), Req).
 
 handle(<<"/welcome">>, <<"GET">>, Req) ->
     case leveilleur_store:user_count() of
@@ -65,7 +64,7 @@ handle(<<"/auth/oidc/login">>, <<"GET">>, Req) ->
         {error, _Reason} -> leveilleur_http_util:html(502, login_page(<<"OIDC provider is unavailable">>, Next), Req)
     end;
 handle(<<"/auth/oidc/callback">>, <<"GET">>, Req) ->
-    Params = cowboy_req:parse_qs(Req),
+    Params = roadrunner_req:parse_qs(Req),
     Code = proplists:get_value(<<"code">>, Params, <<>>),
     State = proplists:get_value(<<"state">>, Params, <<>>),
     case leveilleur_oidc:callback(Code, State, leveilleur_http_util:redirect_uri(Req)) of
@@ -77,7 +76,7 @@ handle(<<"/logout">>, <<"POST">>, Req0) ->
         {ok, Body, Req1} ->
             case leveilleur_auth:session_from_req(Req1) of
                 {ok, Session} ->
-                    HeaderToken = cowboy_req:header(<<"x-csrf-token">>, Req1, <<>>),
+                    HeaderToken = leveilleur_http_util:header(<<"x-csrf-token">>, Req1, <<>>),
                     Csrf = case HeaderToken of
                         <<>> -> proplists:get_value(<<"csrf">>, Body, <<>>);
                         _ -> HeaderToken
@@ -91,8 +90,8 @@ handle(<<"/logout">>, <<"POST">>, Req0) ->
                                     arizona_pubsub:broadcast(leveilleur_auth, {session_revoked, Session#session.id}),
                                     ok
                             end,
-                            Req2 = leveilleur_http_util:clear_session_cookie(Req1),
-                            leveilleur_http_util:redirect(303, <<"/">>, Req2);
+                            Cookie = leveilleur_http_util:clear_session_cookie(Req1),
+                            leveilleur_http_util:redirect(303, <<"/">>, Cookie, Req1);
                         false -> leveilleur_http_util:json(403, error_body(forbidden), Req1)
                     end;
                 {error, unauthorized} -> leveilleur_http_util:json(401, error_body(unauthorized), Req1)
@@ -119,7 +118,7 @@ register_local(Input, Req) ->
     end.
 
 login_form(Req) ->
-    Params = cowboy_req:parse_qs(Req),
+    Params = roadrunner_req:parse_qs(Req),
     Next = safe_next(proplists:get_value(<<"next">>, Params, <<"/">>)),
     BootstrapRequested = proplists:get_value(<<"method">>, Params, undefined) =:= <<"bootstrap">>,
     LocalConfigured = leveilleur_store:local_auth_configured(),
@@ -135,7 +134,7 @@ local_login(Body, Req0, Req1) ->
     Username = proplists:get_value(<<"username">>, Body, <<>>),
     Password = proplists:get_value(<<"password">>, Body, <<>>),
     Next = safe_next(proplists:get_value(<<"next">>, Body, <<"/">>)),
-    {Peer, _Port} = cowboy_req:peer(Req0),
+    {Peer, _Port} = roadrunner_req:peer(Req0),
     case leveilleur_local_auth:authenticate(Username, Password, Peer) of
         {ok, Claims} -> create_session(Claims, Next, Req1);
         {error, unauthorized} -> leveilleur_http_util:html(401, login_page(<<"Invalid username or password">>, Next), Req1);
@@ -162,12 +161,8 @@ create_session(Claims, Next, Req) ->
 
 write_session(Claims, Next, Req) ->
     {ok, Token, _Csrf, ExpiresAt} = leveilleur_store:create_session(Claims),
-    Req1 = leveilleur_http_util:set_session_cookie(Token, ExpiresAt, Req),
-    Headers = (leveilleur_http_util:security_headers())#{
-        <<"location">> => safe_next(Next),
-        <<"content-length">> => <<"0">>
-    },
-    cowboy_req:reply(303, Headers, Req1).
+    Cookie = leveilleur_http_util:session_cookie(Token, ExpiresAt, Req),
+    leveilleur_http_util:redirect(303, safe_next(Next), Cookie, Req).
 
 welcome_page(Error) ->
     ErrorHtml = case Error of
@@ -261,13 +256,14 @@ bootstrap_page(Error, Next) ->
         <<"</main></body></html>">>
     ].
 
-%% Cowboy exits instead of returning an error when a form is too large or
-%% malformed.
-read_form(Req, Length) ->
-    try
-        cowboy_req:read_urlencoded_body(Req, #{length => Length, period => 10000})
-    catch
-        exit:{request_error, _, _} -> {error, Req}
+read_form(Req, Limit) ->
+    case leveilleur_http_util:read_body(Req, Limit) of
+        {ok, Body, Req1} ->
+            case roadrunner_qs:parse(Body, #{}) of
+                {ok, Form} -> {ok, Form, Req1};
+                {error, _Reason} -> {error, Req1}
+            end;
+        {error, _Reason, Req1} -> {error, Req1}
     end.
 
 stylesheet() -> leveilleur_util:static_path(<<"app.css">>).
@@ -280,7 +276,7 @@ oidc_name() ->
 
 oidc_login(Next) -> <<"/auth/oidc/login?next=", (uri_string:quote(safe_next(Next)))/binary>>.
 
-next(Req) -> safe_next(proplists:get_value(<<"next">>, cowboy_req:parse_qs(Req), <<"/">>)).
+next(Req) -> safe_next(proplists:get_value(<<"next">>, roadrunner_req:parse_qs(Req), <<"/">>)).
 
 %% Browsers read a backslash as a slash and drop tabs and newlines, so
 %% "/\\host" and "/\t/host" would both leave this origin.

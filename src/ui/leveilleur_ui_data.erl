@@ -11,9 +11,11 @@
     stream/1,
     details/1,
     session/1,
+    live_session/1,
     authorization/1,
     refresh_auth/1,
-    auth_info/2
+    auth_info/2,
+    end_page/1
 ]).
 
 items() -> sorted_items(leveilleur_service:list_monitors(), false).
@@ -68,6 +70,7 @@ session(Cookies) ->
                 avatar => initial(Name),
                 auth_cookies => Cookies,
                 session_id => Session#session.id,
+                session_expires_at => Session#session.expires_at,
                 subject => maps:get(<<"sub">>, Claims, undefined)
             };
         {error, unauthorized} ->
@@ -79,8 +82,19 @@ session(Cookies) ->
                 avatar => <<>>,
                 auth_cookies => Cookies,
                 session_id => undefined,
+                session_expires_at => undefined,
                 subject => undefined
             }
+    end.
+
+live_session(#{id := ViewId} = Bindings) ->
+    Session = session(maps:get(cookies, Bindings, [])),
+    case {arizona_live:connected(), Session} of
+        {true, #{session_id := Id, session_expires_at := ExpiresAt}} when Id =/= undefined ->
+            Left = max(0, ExpiresAt - erlang:system_time(millisecond)),
+            _ = arizona_live:send_after(ViewId, Left, {session_revoked, Id}),
+            Session;
+        _ -> Session
     end.
 
 authorization(Bindings) ->
@@ -104,20 +118,30 @@ authorization(Bindings) ->
 refresh_auth(Bindings) ->
     case maps:get(auth_cookies, Bindings, undefined) of
         undefined -> Bindings;
-        Cookies -> maps:merge(Bindings, session(Cookies))
+        Cookies ->
+            case session(Cookies) of
+                %% The page is still to be ended by a session_revoked with its ID.
+                #{authenticated := false} = Session ->
+                    maps:merge(Bindings, maps:remove(session_id, Session));
+                Session -> maps:merge(Bindings, Session)
+            end
     end.
 
 auth_info({session_revoked, Id}, Bindings) ->
     case maps:get(session_id, Bindings, undefined) of
-        Id -> {refresh_auth(Bindings), #{}, [arizona_js:reload()]};
+        Id -> end_page(Bindings);
         _ -> {Bindings, #{}, []}
     end;
 auth_info({role_changed, Subject}, Bindings) ->
     case maps:get(subject, Bindings, undefined) of
-        Subject -> {refresh_auth(Bindings), #{}, [arizona_js:reload()]};
+        Subject -> end_page(Bindings);
         _ -> {Bindings, #{}, []}
     end;
 auth_info(_Info, Bindings) ->
+    {Bindings, #{}, []}.
+
+end_page(Bindings) ->
+    ok = arizona_live:disconnect(self(), [arizona_js:reload()]),
     {Bindings, #{}, []}.
 
 sorted_items(Monitors, WithHistory) ->

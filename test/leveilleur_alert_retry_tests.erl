@@ -4,7 +4,7 @@
 
 -include("leveilleur.hrl").
 
--export([init/2]).
+-export([handle/1]).
 
 alert_retry_test_() ->
     {foreach, fun setup/0, fun cleanup/1, [
@@ -56,24 +56,23 @@ calls(Table) ->
         [] -> 0
     end.
 
-init(Req0, Table) ->
+handle(Req) ->
+    Table = roadrunner_req:state(Req),
     _ = ets:update_counter(Table, calls, 1, {calls, 0}),
     Status =
         case ets:update_counter(Table, failures, -1, {failures, 0}) of
             Left when Left >= 0 -> 500;
             _ -> 200
         end,
-    {ok, cowboy_req:reply(Status, #{}, <<>>, Req0), Table}.
+    {{Status, [], <<>>}, Req}.
 
 setup() ->
-    {ok, _} = application:ensure_all_started(cowboy),
+    {ok, _} = application:ensure_all_started(roadrunner),
     {ok, _} = application:ensure_all_started(inets),
     ok = application:set_env(leveilleur, alert_retry_delays_ms, [10, 10]),
     Table = ets:new(?MODULE, [public, set]),
-    Dispatch = cowboy_router:compile([{'_', [{"/hook", ?MODULE, Table}]}]),
-    Listener = {?MODULE, erlang:unique_integer([positive])},
-    {ok, _} = cowboy:start_clear(Listener, [{ip, {127, 0, 0, 1}}, {port, 0}], #{
-        env => #{dispatch => Dispatch}
+    {ok, _} = roadrunner:start_listener(?MODULE, #{
+        ip => {127, 0, 0, 1}, port => 0, routes => [{<<"/hook">>, ?MODULE, Table}]
     }),
     Dir = filename:join(
         "/tmp", "leveilleur-alert-retry-" ++ integer_to_list(erlang:unique_integer([positive]))
@@ -91,16 +90,15 @@ setup() ->
     ]),
     ok = mnesia:wait_for_tables([alert_channel, settings], 5000),
     #{
-        port => ranch:get_port(Listener),
-        listener => Listener,
+        port => roadrunner_listener:port(?MODULE),
         table => Table,
         dir => Dir,
         previous_dir => PreviousDir
     }.
 
-cleanup(#{listener := Listener, table := Table, dir := Dir, previous_dir := PreviousDir}) ->
+cleanup(#{table := Table, dir := Dir, previous_dir := PreviousDir}) ->
     ok = application:unset_env(leveilleur, alert_retry_delays_ms),
-    ok = cowboy:stop_listener(Listener),
+    ok = roadrunner:stop_listener(?MODULE),
     ets:delete(Table),
     _ = application:stop(mnesia),
     _ = mnesia:delete_schema([node()]),

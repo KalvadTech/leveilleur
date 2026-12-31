@@ -37,7 +37,7 @@ document.addEventListener('arizona:disconnected', (event) => {
   const code = event.detail?.code;
   if (code === 4500 || code === 4501) {
     showError(`The live view failed (Arizona error ${code}). Reload the page. If it fails again, check the server logs.`);
-  } else if (code !== 1000) {
+  } else if (code !== 1000 && code !== 4502) {
     showError(`The live connection was lost (code ${code}). Arizona is reconnecting.`);
   }
 });

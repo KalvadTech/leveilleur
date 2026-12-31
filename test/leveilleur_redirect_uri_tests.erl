@@ -3,11 +3,10 @@
 -include_lib("eunit/include/eunit.hrl").
 -include("leveilleur.hrl").
 
--export([init/2]).
+-export([handle/1]).
 
-init(Req, State) ->
-    Uri = leveilleur_http_util:redirect_uri(Req),
-    {ok, cowboy_req:reply(200, #{}, Uri, Req), State}.
+handle(Req) ->
+    {{200, [], leveilleur_http_util:redirect_uri(Req)}, Req}.
 
 redirect_uri_test_() ->
     {setup, fun setup/0, fun cleanup/1, fun(#{port := Port}) ->
@@ -95,13 +94,12 @@ setup() ->
         {attributes, record_info(fields, settings)}, {ram_copies, [node()]}
     ]),
     ok = mnesia:wait_for_tables([settings], 5000),
-    {ok, _} = application:ensure_all_started(cowboy),
-    Dispatch = cowboy_router:compile([{'_', [{"/", ?MODULE, []}]}]),
-    {ok, _} = cowboy:start_clear(?MODULE, [{port, 0}], #{env => #{dispatch => Dispatch}}),
-    #{port => ranch:get_port(?MODULE), dir => Dir, previous_dir => PreviousDir}.
+    {ok, _} = application:ensure_all_started(roadrunner),
+    {ok, _} = roadrunner:start_listener(?MODULE, #{port => 0, routes => ?MODULE}),
+    #{port => roadrunner_listener:port(?MODULE), dir => Dir, previous_dir => PreviousDir}.
 
 cleanup(#{dir := Dir, previous_dir := PreviousDir}) ->
-    ok = cowboy:stop_listener(?MODULE),
+    ok = roadrunner:stop_listener(?MODULE),
     _ = application:stop(mnesia),
     case PreviousDir of
         undefined -> application:unset_env(mnesia, dir);

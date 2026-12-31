@@ -11,7 +11,7 @@ mount(Bindings) ->
             ?subscribe(leveilleur_config);
         false -> ok
     end,
-    Session = leveilleur_ui:session(maps:get(cookies, Bindings, [])),
+    Session = leveilleur_ui:live_session(Bindings),
     Items = leveilleur_ui:items(),
     State = maps:merge(Session, #{
         id => maps:get(id, Bindings),
