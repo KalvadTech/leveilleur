@@ -9,7 +9,9 @@ live_authorization_test_() ->
         {inorder, [
             {"valid admin session", fun valid_session/0},
             {"logout rejects cached admin events", fun logout_revocation/0},
-            {"demotion refreshes authorization", fun role_change/0},
+            {"logout ends a page refreshed after it", fun refreshed_before_revocation/0},
+            {"another session's logout keeps the page", fun other_revocation/0},
+            {"demotion ends the page", fun role_change/0},
             {"expiry rejects cached admin events", fun expired_session/0}
         ]}}.
 
@@ -21,24 +23,37 @@ logout_revocation() ->
     Bindings = new_session(),
     SessionId = maps:get(session_id, Bindings),
     ok = mnesia:dirty_delete(session, SessionId),
-    {Refreshed, #{}, Effects} = leveilleur_ui:auth_info({session_revoked, SessionId}, Bindings),
-    ?assertEqual([arizona_js:reload()], Effects),
-    ?assertEqual(unauthorized, leveilleur_ui:authorization(Refreshed)),
+    {Bindings, #{}, []} = leveilleur_ui:auth_info({session_revoked, SessionId}, Bindings),
+    ?assertEqual([arizona_js:reload()], ended()),
+    ?assertEqual(unauthorized, leveilleur_ui:authorization(Bindings)),
     Payload = #{<<"slug">> => <<"after-logout">>, <<"name">> => <<"After logout">>},
-    {State, #{}, Effects} = leveilleur_admin_events:handle(<<"save_project">>, Payload, Refreshed),
-    ?assertEqual([arizona_js:reload()], Effects),
-    ?assertEqual(unauthorized, leveilleur_ui:authorization(State)),
+    {_, #{}, []} = leveilleur_admin_events:handle(<<"save_project">>, Payload, Bindings),
+    ?assertEqual([arizona_js:reload()], ended()),
     ?assertEqual([], mnesia:dirty_read(project, <<"after-logout">>)).
+
+refreshed_before_revocation() ->
+    Bindings = new_session(),
+    SessionId = maps:get(session_id, Bindings),
+    ok = mnesia:dirty_delete(session, SessionId),
+    Refreshed = leveilleur_ui:refresh_auth(Bindings),
+    ?assertEqual(false, maps:get(admin, Refreshed)),
+    {_, #{}, []} = leveilleur_ui:auth_info({session_revoked, SessionId}, Refreshed),
+    ?assertEqual([arizona_js:reload()], ended()).
+
+other_revocation() ->
+    Bindings = new_session(),
+    {Bindings, #{}, []} = leveilleur_ui:auth_info({session_revoked, <<"other">>}, Bindings),
+    ?assertEqual(none, ended()).
 
 role_change() ->
     Bindings = new_session(),
     Subject = maps:get(subject, Bindings),
     [User] = mnesia:dirty_read(user, Subject),
     ok = mnesia:dirty_write(User#user{role = user}),
-    {Refreshed, #{}, Effects} = leveilleur_ui:auth_info({role_changed, Subject}, Bindings),
-    ?assertEqual([arizona_js:reload()], Effects),
-    ?assertEqual(user, leveilleur_ui:authorization(Refreshed)),
-    ?assertEqual(false, maps:get(admin, Refreshed)).
+    {Bindings, #{}, []} = leveilleur_ui:auth_info({role_changed, Subject}, Bindings),
+    ?assertEqual([arizona_js:reload()], ended()),
+    ?assertEqual(user, leveilleur_ui:authorization(Bindings)),
+    ?assertEqual(false, maps:get(admin, leveilleur_ui:refresh_auth(Bindings))).
 
 expired_session() ->
     Bindings = new_session(),
@@ -47,9 +62,15 @@ expired_session() ->
     ok = mnesia:dirty_write(Session#session{expires_at = 0}),
     ?assertEqual(unauthorized, leveilleur_ui:authorization(Bindings)),
     Payload = #{<<"slug">> => <<"expired">>, <<"name">> => <<"Expired">>},
-    {_State, #{}, Effects} = leveilleur_admin_events:handle(<<"save_project">>, Payload, Bindings),
-    ?assertEqual([arizona_js:reload()], Effects),
+    {_, #{}, []} = leveilleur_admin_events:handle(<<"save_project">>, Payload, Bindings),
+    ?assertEqual([arizona_js:reload()], ended()),
     ?assertEqual([], mnesia:dirty_read(project, <<"expired">>)).
+
+ended() ->
+    receive
+        {arizona_live_disconnect, Effects} -> Effects
+    after 0 -> none
+    end.
 
 new_session() ->
     Token = <<"test-session-token">>,

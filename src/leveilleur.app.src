@@ -18,8 +18,8 @@
         inets,
         xmerl,
         roadrunner,
-        arizona,
         arizona_roadrunner,
+        arizona,
         oidcc,
         gen_smtp
     ]},

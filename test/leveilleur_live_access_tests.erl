@@ -42,6 +42,9 @@ live_access_test_() ->
             {"Arizona assets are revalidated", fun() -> arizona_assets(State) end},
             {"the session cookie is SameSite=Lax", fun() -> session_cookie_lax(State) end},
             {"logout clears the session cookie", fun() -> logout_cookie(State) end},
+            {"logout ends the open pages of the session", fun() -> logout_ends_pages(State) end},
+            {"an expired session ends its open pages", fun() -> expiry_ends_pages(State) end},
+            {"a page of a signed-in user is not stored", fun() -> page_no_store(State) end},
             {"HEAD has the headers of GET and no body", fun() -> head_request(State) end},
             {"a login form over the limit is refused", fun() -> form_limit(State) end},
             {"an API body over the limit gets a 413", fun() -> json_limit(State) end},
@@ -181,6 +184,77 @@ logout_cookie(#{port := Port}) ->
     ?assertMatch(<<"lv_session=;", _/binary>>, Cookie),
     ?assertNotEqual(nomatch, binary:match(Cookie, <<"Max-Age=0">>)),
     ?assertEqual({error, unauthorized}, leveilleur_store:session(Token)).
+
+logout_ends_pages(#{port := Port, admin := Other}) ->
+    {ok, Token, Csrf, _ExpiresAt} = leveilleur_sessions:create_session(#{
+        <<"sub">> => <<"local:admin">>
+    }),
+    Sockets = [{Path, ws_connect(Port, Token, Path)} || Path <- live_paths()],
+    Kept = ws_connect(Port, Other, <<"/admin/settings">>),
+    [?assertEqual(none, close_code(drain(S, 200))) || S <- [Kept | [S || {_, S} <- Sockets]]],
+    Reload = arizona_effect:encode_json(arizona_js:reload()),
+    Body = uri_string:compose_query([{<<"csrf">>, Csrf}]),
+    {303, _, _} = http_post(Port, <<"/logout">>, Body, Token),
+    lists:foreach(
+        fun({Path, Socket}) ->
+            Frames = drain(Socket, 1000),
+            ?assertNotEqual({Path, nomatch}, {Path, binary:match(Frames, Reload)}),
+            ?assertEqual({Path, 1000}, {Path, close_code(Frames)}),
+            ok = gen_tcp:close(Socket)
+        end,
+        Sockets
+    ),
+    ?assertEqual(none, close_code(drain(Kept, 300))),
+    ok = gen_tcp:close(Kept).
+
+expiry_ends_pages(#{port := Port}) ->
+    Token = session(<<"local:admin">>),
+    {ok, Session} = leveilleur_store:session(Token),
+    ok = mnesia:dirty_write(Session#session{
+        expires_at = erlang:system_time(millisecond) + 1500
+    }),
+    Sockets = [{Path, ws_connect(Port, Token, Path)} || Path <- live_paths()],
+    [?assertEqual({Path, none}, {Path, close_code(drain(S, 100))}) || {Path, S} <- Sockets],
+    lists:foreach(
+        fun({Path, Socket}) ->
+            ?assertEqual({Path, 1000}, {Path, close_code(drain(Socket, 2000))}),
+            ok = gen_tcp:close(Socket)
+        end,
+        Sockets
+    ).
+
+page_no_store(#{port := Port, admin := Admin}) ->
+    lists:foreach(
+        fun(Path) ->
+            {200, Headers, _} = http_get(Port, Path, Admin),
+            ?assertEqual(
+                {Path, <<"no-store">>}, {Path, maps:get(<<"cache-control">>, Headers, none)}
+            )
+        end,
+        live_paths()
+    ),
+    {_, Anonymous, _} = http_get(Port, <<"/status/missing">>, undefined),
+    ?assertEqual(none, maps:get(<<"cache-control">>, Anonymous, none)).
+
+live_paths() ->
+    [
+        <<"/">>,
+        <<"/status/missing">>,
+        <<"/admin/settings">>,
+        <<"/admin/monitors/new">>,
+        <<"/monitors/missing">>
+    ].
+
+close_code(Frames) ->
+    case byte_size(Frames) - 4 of
+        Skip when Skip >= 0 ->
+            case Frames of
+                <<_:Skip/binary, 16#88, 2, Code:16>> -> Code;
+                _ -> none
+            end;
+        _ ->
+            none
+    end.
 
 head_request(#{port := Port}) ->
     lists:foreach(

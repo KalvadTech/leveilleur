@@ -8,6 +8,9 @@ start(_StartType, _StartArgs) ->
     DataDir = leveilleur_util:data_dir(),
     ok = filelib:ensure_path(DataDir),
     ok = application:set_env(mnesia, dir, filename:join(DataDir, "mnesia")),
+    %% It only signs who is looking at a live page, so a new key costs each open
+    %% page one reload after a restart. Nothing stored depends on it.
+    ok = application:set_env(arizona, secret_key, crypto:strong_rand_bytes(32)),
     case leveilleur_sup:start_link() of
         {ok, _Pid} = Ok ->
             {ok, _} = leveilleur_backup_sup:ensure_started(),

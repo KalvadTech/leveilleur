@@ -18,14 +18,19 @@ live_status(Req0, Bindings) ->
     live(fun(Path, Session) -> authorize_status(Slug, Path, Session) end, Req, Bindings).
 
 live(Authorize, Req0, Bindings) ->
-    {Cookies, Req} = arizona_req:cookies(Req0),
+    {Cookies, Req1} = arizona_req:cookies(Req0),
+    Session = leveilleur_auth:session_from_cookies(Cookies),
+    Req = arizona_req:put_viewer(Req1, viewer(Session)),
     Path = arizona_req:path(Req),
-    case Authorize(Path, leveilleur_auth:session_from_cookies(Cookies)) of
+    case Authorize(Path, Session) of
         allow -> {cont, Req, Bindings};
         forbidden -> {halt, arizona_req:put_resp_status(Req, 403)};
         {login, LoginPath} -> {halt, arizona_req:redirect(Req, login_target(LoginPath))};
         welcome -> {halt, arizona_req:redirect(Req, <<"/welcome">>)}
     end.
+
+viewer({ok, #session{id = Id}}) -> Id;
+viewer(_) -> undefined.
 
 authorize_status(Slug, Path, Session) ->
     case leveilleur_service:get_project(Slug) of
